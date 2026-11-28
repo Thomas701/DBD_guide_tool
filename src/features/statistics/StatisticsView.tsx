@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { isHostedApp } from "../../app/cloud.js";
+import { formatMatchDate } from "../../services/match-date.js";
 import { StatisticsConnection } from "./StatisticsConnection.js";
 
 import {
@@ -283,7 +284,7 @@ export function StatisticsView({ serverUrl, nextSyncAt, canEdit, readOnly = fals
 
   async function removeMatch(match: MatchHistoryEntry): Promise<void> {
     if (!canEdit || readOnly) return;
-    if (!window.confirm(`Supprimer définitivement la partie de ${match.characterName} du ${match.playedAtLabel ?? "date inconnue"} ?`)) return;
+    if (!window.confirm(`Supprimer définitivement la partie de ${match.characterName} du ${formatMatchDate(match)} ?`)) return;
     setError(null);
     try {
       setSnapshot(await deleteMatchHistoryEntry(serverUrl, match.id));
@@ -495,7 +496,7 @@ function MatchHistoryCard({ match, mmr, onEdit, onDelete, onInspectPlayer }: { m
     </div>
 
     <div className="statistics-match-meta">
-      <time dateTime={match.playedAt ?? undefined}>{match.playedAtLabel ?? "Date inconnue"}</time>
+      <time dateTime={match.playedAt ?? undefined}>{formatMatchDate(match)}</time>
       <strong className="statistics-match-duration">{match.durationLabel ?? "--:--"}</strong>
       <span className="statistics-match-source">Ajouté le {formatTimestamp(match.importedAt)}</span>
       <div className="statistics-match-actions">
@@ -568,7 +569,7 @@ function ParticipantDetails({ match, available, onClose, onInspectPlayer }: { ma
         {outcome && <img className="statistics-player-outcome" src={outcome} alt={match.resultLabel ?? "Résultat"} />}
         <button className="secondary-button" type="button" onClick={() => dialog.current?.close()} aria-label="Fermer les détails">✕</button>
       </header>
-      <p className="statistics-player-context">{match.mapName} · {match.playedAtLabel}</p>
+      <p className="statistics-player-context">{match.mapName} · {formatMatchDate(match)}</p>
       {available ? <MatchLoadout match={match} loadout={classifyLoadout(match)} /> : <p className="statistics-sync-note">Équipement non récupéré. La synchronisation tentera à nouveau de lire cette partie si elle reste disponible dans l’historique en ligne. Vous pouvez aussi compléter la partie avec « Modifier ».</p>}
     </div>
   </dialog>;

@@ -38,10 +38,12 @@ jobs:
             -f supabase/migrations/202611260001_terrifier_perk_names.sql \
             -f supabase/migrations/202611260002_mmr_survivor_outcomes.sql \
             -f supabase/migrations/202611280001_leaderboard_streaks.sql \
+            -f supabase/migrations/202611280002_leaderboard_favorites.sql \
             -f tests/database/accounts.sql \
             -f tests/database/administrators.sql \
             -f tests/database/community.sql \
             -f tests/database/leaderboard-streaks.sql \
+            -f tests/database/leaderboard-favorites.sql \
             -f tests/database/behaviour-nickname.sql \
             -f tests/database/community-profiles.sql \
             -f tests/database/terrifier.sql \

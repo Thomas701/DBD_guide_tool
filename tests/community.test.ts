@@ -27,9 +27,9 @@ test("les filtres et pages de classement sont conservés par compte, puis actual
   assert.equal(cachedLeaderboard(filters), null);
   assert.equal(readLeaderboardFilters().mode, "1v4-survivor");
   setAccountStorage(alice);
-  const cache = JSON.parse(appStorage.getItem("dbd-build-tool.leaderboard-cache-v2")!);
+  const cache = JSON.parse(appStorage.getItem("dbd-build-tool.leaderboard-cache-v3")!);
   for (const item of Object.values(cache) as { at: number }[]) item.at -= 120_000;
-  appStorage.setItem("dbd-build-tool.leaderboard-cache-v2", JSON.stringify(cache));
+  appStorage.setItem("dbd-build-tool.leaderboard-cache-v3", JSON.stringify(cache));
   assert.ok(cachedLeaderboard(filters));
   await loadLeaderboard(filters);
   assert.equal(requests, 2);

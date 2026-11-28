@@ -2638,6 +2638,22 @@ button:disabled {
 .leaderboard-streak.positive { color: var(--positive); }
 .leaderboard-streak.negative { color: var(--negative); }
 .leaderboard-streak.neutral { color: var(--muted); }
+.leaderboard-identity { display: flex; align-items: center; gap: 12px; }
+.leaderboard-portrait { width: 44px; height: 56px; flex-shrink: 0; object-fit: contain; }
+.leaderboard-nickname { display: block; width: clamp(100px, 16vw, 210px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.leaderboard-build { display: flex; align-items: center; gap: 4px; min-height: 56px; }
+.leaderboard-build button { position: relative; width: 48px; height: 48px; flex-shrink: 0; padding: 2px; border: 1px solid transparent; border-radius: 6px; background: #251a30; }
+.leaderboard-build button:is(:hover, :focus-visible) { border-color: var(--perk-purple); }
+.leaderboard-build button img { width: 100%; height: 100%; object-fit: contain; }
+.leaderboard-perk-tooltip { position: absolute; z-index: 8; bottom: 100%; left: 0; display: none; width: max-content; max-width: 220px; padding: 7px; border: 1px solid var(--border); border-radius: 6px; background: #101316; font-size: .875rem; white-space: normal; pointer-events: none; }
+.leaderboard-build button:is(:hover, :focus-visible) .leaderboard-perk-tooltip { display: block; }
+.leaderboard-no-build { color: var(--muted); font-size: .875rem; }
+.leaderboard-perk-dialog { padding: 0; max-height: 85dvh; overflow-y: auto; color: var(--text-primary); }
+.leaderboard-perk-dialog::backdrop { background: #0009; backdrop-filter: blur(3px); }
+.leaderboard-perk-dialog > header { position: sticky; top: 0; z-index: 1; min-height: 60px; gap: 16px; background: #171c20; }
+.leaderboard-perk-dialog > header > button { width: 44px; height: 44px; flex-shrink: 0; }
+.leaderboard-perk-description { padding: 20px; font-size: 1rem; line-height: 1.65; }
+.leaderboard-perk-description > img { width: 80px; height: 80px; margin: 0 auto 16px; object-fit: contain; }
 .community-killer-required select { border-color: #e3ad54; animation: community-filter-pulse 1.8s ease-in-out infinite; }
 @keyframes community-filter-pulse { 0%, 100% { box-shadow: 0 0 0 1px #e3ad5440; } 50% { box-shadow: 0 0 0 3px #e3ad5490, 0 0 16px #e3ad5440; } }
 @media (prefers-reduced-motion: reduce) { .community-killer-required select { animation: none; box-shadow: 0 0 0 2px #e3ad5470; } }

@@ -4,6 +4,14 @@ import test from "node:test";
 import { analyzeMatches, assetKey, durationSeconds, encounterCounts, groupMatches, matchesForBuild, observedKillRate, summarizeMatches, summarizeObservedSurvival } from "../src/services/statistics-analysis.js";
 import type { Perk } from "../src/domain/perk.js";
 import type { MatchHistoryEntry, MatchHistoryParticipant } from "../src/services/statistics.js";
+import { formatMatchDate } from "../src/services/match-date.js";
+
+test("affiche les dates de match en français sans décaler les heures importées", () => {
+  assert.equal(formatMatchDate({ playedAt: "2026-11-28T23:45:00.000Z", playedAtLabel: "Nov 28, 11:45 PM" }), "28/11/2026 23:45");
+  assert.equal(formatMatchDate({ playedAt: "2026-07-01T00:05:00.000Z", playedAtLabel: null }), "01/07/2026 00:05");
+  assert.equal(formatMatchDate({ playedAt: null, playedAtLabel: null }), "Date inconnue");
+  assert.equal(formatMatchDate({ playedAt: "invalid", playedAtLabel: "Date corrigée" }), "Date corrigée");
+});
 
 test("retrouve uniquement le build exact, son camp et son personnage dans l’historique", () => {
   const perks = [

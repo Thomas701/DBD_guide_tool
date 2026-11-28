@@ -6,7 +6,7 @@ export interface AdministrationUser {
   administrator: boolean; consultant?: boolean; behaviour_synced: boolean;
 }
 export interface CommunityPlayer { user_id: string; nickname: string }
-export interface LeaderboardPlayer { rank: number; user_id: string; nickname: string; mmr: number; mmr_streak: number; win_streak: number; wins: number; losses: number }
+export interface LeaderboardPlayer { rank: number; user_id: string; nickname: string; mmr: number; mmr_streak: number; win_streak: number; wins: number; losses: number; favorite_character?: { name: string; image: string | null } | null; favorite_build?: { url: string; label: string | null }[] | null }
 
 export async function attachMatchAccounts(matches: MatchHistoryEntry[], userId: string): Promise<void> {
   for (let offset = 0; offset < matches.length; offset += 500) {

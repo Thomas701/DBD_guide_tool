@@ -8,7 +8,7 @@ const perkNames = new Map(perks.flatMap(perk => [perk.name.en, perk.name.fr, per
 const characterNames = new Map([...killers, ...survivors].flatMap(character => [character.name.en, character.name.fr].filter((name): name is string => Boolean(name)).map(name => [normalize(name), character] as const)));
 const localImages = import.meta.glob("../../../DBDImages-main/DBDImages-main/images/{maps,items,offerings}/**/*.png", { eager: true, query: "?url", import: "default" }) as Record<string, string>;
 const imagesByName = new Map(Object.entries(localImages).map(([path, url]) => [normalize(path.split("/").at(-1)!.replace(/\.[^.]+$/, "")), url]));
-const perkFor = (label: string, url: string | null) => perkNames.get(normalize(label)) ?? perkNames.get(normalize(url?.split("/").at(-1)?.replace(/\.[^.]+$/, "") ?? ""));
+export const perkFor = (label: string, url: string | null) => perkNames.get(normalize(label)) ?? perkNames.get(normalize(url?.split("/").at(-1)?.replace(/\.[^.]+$/, "") ?? ""));
 
 export function statisticsCharacterPortrait(label: string, url: string | null): string | null {
   const character = characterNames.get(normalize(label));
