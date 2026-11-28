@@ -27,7 +27,7 @@ const mmrAdjustments = new Map();
 let previewRequests = 0;
 const leaderboardRequests = [];
 let leaderboardUnavailable = false;
-const rankedPlayers = Array.from({ length: 51 }, (_, index) => ({ rank: index + 1, user_id: index === 0 ? users.bob.id : `player-${index}`, nickname: `Joueur ${index + 1}`, mmr: 900 - index * 9, wins: 60 - index, losses: index }));
+const rankedPlayers = Array.from({ length: 51 }, (_, index) => ({ rank: index + 1, user_id: index === 0 ? users.bob.id : `player-${index}`, nickname: `Joueur ${index + 1}`, mmr: 900 - index * 9, mmr_streak: 27, win_streak: -2, wins: 60 - index, losses: index }));
 const updatedAt = new Date().toISOString();
 let refreshes = 0;
 let offline = false;
@@ -429,6 +429,9 @@ try {
 
   await nav.getByRole("button", { name: "Classement", exact: true }).click();
   await page.locator(".community-page tbody tr").nth(49).waitFor();
+  assert.deepEqual(await page.locator(".community-table-scroll thead th").allTextContents(), ["Rang", "Pseudo", "MMR estimé", "MMR Streak", "Win Streak", "Victoires", "Défaites", "Statistiques"]);
+  assert.equal(await page.locator(".leaderboard-streak.positive").first().innerText(), "+27");
+  assert.equal(await page.locator(".leaderboard-streak.negative").first().innerText(), "-2");
   assert.equal(await page.locator(".community-page tbody tr").count(), 50);
   await page.getByRole("button", { name: "Suivant", exact: true }).click();
   await page.getByText("Page 2 / 2 · 51 joueurs", { exact: true }).waitFor();

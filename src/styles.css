@@ -2634,6 +2634,10 @@ button:disabled {
 .community-table-scroll tbody tr:nth-child(even) { background: #151816; }
 .community-pagination { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 16px; margin: 20px 0; }
 .community-note { font-size: .85rem; }
+.leaderboard-streak { font-weight: 800; font-variant-numeric: tabular-nums; }
+.leaderboard-streak.positive { color: var(--positive); }
+.leaderboard-streak.negative { color: var(--negative); }
+.leaderboard-streak.neutral { color: var(--muted); }
 .community-killer-required select { border-color: #e3ad54; animation: community-filter-pulse 1.8s ease-in-out infinite; }
 @keyframes community-filter-pulse { 0%, 100% { box-shadow: 0 0 0 1px #e3ad5440; } 50% { box-shadow: 0 0 0 3px #e3ad5490, 0 0 16px #e3ad5440; } }
 @media (prefers-reduced-motion: reduce) { .community-killer-required select { animation: none; box-shadow: 0 0 0 2px #e3ad5470; } }
