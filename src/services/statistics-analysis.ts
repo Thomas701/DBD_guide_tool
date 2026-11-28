@@ -120,10 +120,20 @@ export function analyzeMatches(entries: readonly MatchHistoryEntry[]): AnalyzedM
   let previousEnd: number | null = null;
   let sessionIndex = 0;
   return sorted.map(rawEntry => {
+    const killerLeft = [rawEntry, ...rawEntry.participants].some(player => player.role === "killer" &&
+      (durationSeconds(player.survivalTimeLabel) === 0 || /disconnect|surrender|abandon/i.test(player.resultLabel ?? "")));
+    const survivalLabel = (player: { role: string; resultLabel: string | null; survivalTimeLabel?: string | null | undefined }) => {
+      // An escaped survivor still present when the killer leaves survived until the match ended.
+      if (killerLeft && player.role === "survivor" && matchOutcome(player.resultLabel) === "escaped" &&
+        (durationSeconds(player.survivalTimeLabel) ?? 0) === 0) return rawEntry.durationLabel;
+      return player.survivalTimeLabel;
+    };
     const entry: MatchHistoryEntry = { ...rawEntry,
+      survivalTimeLabel: survivalLabel(rawEntry),
       perkIconLabels: labelsFor(rawEntry.perkIconUrls, rawEntry.perkIconLabels),
       equipmentIconLabels: labelsFor(rawEntry.equipmentIconUrls, rawEntry.equipmentIconLabels),
       participants: rawEntry.participants.map(player => ({ ...player,
+        survivalTimeLabel: survivalLabel(player) ?? null,
         perkIconLabels: player.perkIconUrls ? labelsFor(player.perkIconUrls, player.perkIconLabels) : player.perkIconLabels,
         equipmentIconLabels: player.equipmentIconUrls ? labelsFor(player.equipmentIconUrls, player.equipmentIconLabels) : player.equipmentIconLabels,
       })),
@@ -142,7 +152,7 @@ export function analyzeMatches(entries: readonly MatchHistoryEntry[]): AnalyzedM
     const complete = survivors.length === expected && knownOutcomes === expected;
     const outcome = matchOutcome(entry.resultLabel);
     const timedDeaths = survivors.filter(p => matchOutcome(p.resultLabel) === "dead").map(p => durationSeconds(p.survivalTimeLabel)).filter(validNumber).sort((a, b) => a - b);
-    // Only an explicit personal duration measures survival; the match duration cannot replace it.
+    // Ordinary matches still require an explicit personal duration.
     const survival = durationSeconds(entry.survivalTimeLabel);
     const timedPeers = peers.map(p => durationSeconds(p.survivalTimeLabel));
     const timesComplete = complete && timedPeers.length === expected - 1 && timedPeers.every(validNumber);

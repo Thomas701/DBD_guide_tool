@@ -44,6 +44,27 @@ test("analyse des résultats complets sans confondre temps de match et temps de 
   assert.equal(summary.deathInterval, 60);
 });
 
+test("compte les survivants encore présents quand le tueur abandonne, y compris les anciennes archives", () => {
+  const killer: MatchHistoryParticipant = { ...dead("0:00"), role: "killer", resultLabel: "Brutal Killer" };
+  const base = { ...survivorMatch("abandon", "2026-10-21T01:39:00Z", "Escaped", null,
+    [dead("14:02"), escaped("58:32"), killer]), durationLabel: "58:32" };
+  const [restored] = analyzeMatches([base]);
+  assert.equal(restored?.survival, 3512);
+  assert.equal(summarizeMatches(analyzeMatches([base])).survivalMax, 3512);
+  assert.equal(restored?.survivors[1]?.survivalTimeLabel, "14:02");
+  assert.equal(base.survivalTimeLabel, null, "l’archive source reste intacte");
+  for (const label of [null, "0:00"]) {
+    assert.equal(analyzeMatches([{ ...base, survivalTimeLabel: label }])[0]?.survival, 3512);
+  }
+  assert.equal(analyzeMatches([{ ...base, survivalTimeLabel: "50:00" }])[0]?.survival, 3000);
+  for (const resultLabel of ["Sacrificed", "Disconnected", null]) {
+    assert.equal(analyzeMatches([{ ...base, resultLabel }])[0]?.survival, null);
+  }
+  const explicit = { ...killer, survivalTimeLabel: null, resultLabel: "Disconnected" };
+  assert.equal(analyzeMatches([{ ...base, participants: [explicit, { ...escaped("0:00"), survivalTimeLabel: null }] }])[0]?.survivors[1]?.survivalTimeLabel, "58:32");
+  assert.equal(analyzeMatches([{ ...base, participants: [{ ...killer, survivalTimeLabel: "58:32" }] }])[0]?.survival, null);
+});
+
 test("regroupe un build identique et lit des durées strictes", () => {
   assert.equal(durationSeconds("10:05"), 605);
   assert.equal(durationSeconds("10:75"), null);
