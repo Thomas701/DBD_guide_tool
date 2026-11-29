@@ -1,4 +1,5 @@
 import type { MatchHistoryEntry } from "./statistics.js";
+import { calculateSurvivorMmr, SURVIVOR_MMR_CONFIG, type SurvivorPerformance } from "./survivor-mmr.js";
 
 export const INITIAL_MMR = 600;
 
@@ -13,6 +14,7 @@ export interface MmrEvent {
   before: number;
   after: number;
   reason: string;
+  performance?: SurvivorPerformance;
 }
 
 export type MmrAdjustments = Record<string, { matchId: string; at: string; rating: number }>;
@@ -21,28 +23,42 @@ function mmrSeriesKey(mode: MmrMode, killerName: string | null): string {
   return killerName ? `${mode}:${killerName.toLowerCase()}` : mode;
 }
 
-export function calculateMmrHistory(matches: readonly MatchHistoryEntry[], adjustments: MmrAdjustments = {}): MmrEvent[] {
+export function calculateMmrHistory(matches: readonly MatchHistoryEntry[], adjustments: MmrAdjustments = {}, config = SURVIVOR_MMR_CONFIG): MmrEvent[] {
   const ratings = new Map<string, number>();
   const offsets = new Map<string, number>();
-  const hasAdjustments = Object.keys(adjustments).length > 0;
+  const streaks = new Map<string, number>();
+  const seen = new Set<string>();
+  const seenShared = new Set<string>();
   const events = matches
     .map(match => ({ match, at: match.playedAt ?? match.importedAt }))
     .filter(({ match }) => match.role !== "unknown" && mmrModeForMatch(match) !== null)
-    .sort((left, right) => left.at.localeCompare(right.at) || (hasAdjustments ? compareMatchIds(left.match.id, right.match.id) : 0))
-    .map(({ match, at }) => {
+    .sort((left, right) => compareMatchIds(left.at, right.at) || compareMatchIds(left.match.id, right.match.id))
+    .filter(({ match }) => {
+      if (seen.has(match.id)) return false;
+      seen.add(match.id);
+      if (match.role === "survivor" && match.sharedMatchId) {
+        if (seenShared.has(match.sharedMatchId)) return false;
+        seenShared.add(match.sharedMatchId);
+      }
+      return true;
+    })
+    .map(({ match, at }): MmrEvent => {
       const mode = mmrModeForMatch(match)!;
       const killerName = match.role === "killer" ? match.characterName : null;
       const key = mmrSeriesKey(mode, killerName);
-      const before = ratings.get(key) ?? INITIAL_MMR;
-      const { delta, reason } = mmrChange(match);
+      const before = ratings.get(key) ?? (match.role === "survivor" ? config.initialRating : INITIAL_MMR);
+      const result: { delta: number; reason: string; performance?: SurvivorPerformance } = match.role === "survivor" ? calculateSurvivorMmr(match, before, streaks.get(key) ?? 0, config) : killerMmrChange(match);
+      const { delta, reason } = result;
       const after = before + delta;
       ratings.set(key, after);
-      const anchor = adjustments[key];
+      const previous = streaks.get(key) ?? 0;
+      streaks.set(key, delta === 0 ? 0 : Math.sign(delta) === Math.sign(previous) ? previous + Math.sign(delta) : Math.sign(delta));
+      const anchor = match.role === "killer" ? adjustments[key] : undefined;
       if (anchor) {
         if (!offsets.has(key)) offsets.set(key, anchor.rating - INITIAL_MMR);
         if (at < anchor.at || (at === anchor.at && match.id <= anchor.matchId)) offsets.set(key, anchor.rating - after);
       }
-      return { matchId: match.id, mode, killerName, at, delta, before, after, reason };
+      return { matchId: match.id, mode, killerName, at, delta, before, after, reason, ...(result.performance ? { performance: result.performance } : {}) };
     });
   if (!offsets.size) return events;
   return events.map(event => {
@@ -62,8 +78,7 @@ export function mmrModeForMatch(match: MatchHistoryEntry): MmrMode | null {
   return `${queue}-${match.role === "killer" ? "killer" : "survivor"}`;
 }
 
-function mmrChange(match: MatchHistoryEntry): { delta: number; reason: string } {
-  if (match.role === "killer") {
+function killerMmrChange(match: MatchHistoryEntry): { delta: number; reason: string } {
     const survivors = match.participants.filter(participant => participant.role === "survivor");
     const eliminations = survivors.filter(participant => countsAsElimination(participant.resultLabel)).length;
     const escapes = survivors.filter(participant => /escaped|évasion|échapp/i.test(participant.resultLabel ?? "")).length;
@@ -71,15 +86,6 @@ function mmrChange(match: MatchHistoryEntry): { delta: number; reason: string } 
     const delta = eliminations >= 3 ? 9 : possibleEliminations < 2 ? -9 : 0;
     const incomplete = eliminations < 3 && possibleEliminations >= 2 && possibleEliminations !== eliminations;
     return { delta, reason: incomplete ? "Résultats survivants incomplets" : `${eliminations} élimination${eliminations === 1 ? "" : "s"}` };
-  }
-
-  const peers = match.participants.filter((participant) => participant.role === "survivor" && participant.score !== null);
-  if (match.score === null || peers.length === 0) return { delta: 0, reason: "Comparaison impossible" };
-  const lower = peers.filter((participant) => (participant.score ?? 0) < match.score!).length;
-  const higher = peers.filter((participant) => (participant.score ?? 0) > match.score!).length;
-  if (lower > peers.length / 2) return { delta: 9, reason: `Score supérieur à ${lower}/${peers.length} survivants` };
-  if (higher > peers.length / 2) return { delta: -9, reason: `Score inférieur à ${higher}/${peers.length} survivants` };
-  return { delta: 0, reason: "Score dans la médiane" };
 }
 
 export function isMvpMatch(match: MatchHistoryEntry): boolean {

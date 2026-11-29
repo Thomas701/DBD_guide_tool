@@ -46,7 +46,7 @@ do $$ declare result jsonb; begin
   result := public.player_leaderboard();
   assert (result->>'total')::int = 54;
   assert jsonb_array_length(result->'players') = 50;
-  assert (result->'players'->0->>'mmr')::int = 609, 'MMR must match the application score-majority rule';
+  assert (result->'players'->0->>'mmr')::int = 600, 'Missing emblems must suspend survivor MMR';
   assert not (result->'players'->0 ? 'email'), 'Emails must not be public';
   result := public.player_leaderboard('1v4-survivor', '', 1);
   assert jsonb_array_length(result->'players') = 4;

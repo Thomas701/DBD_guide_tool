@@ -17,6 +17,8 @@ import {
   type StatisticsStatus,
 } from "../../services/statistics.js";
 import { calculateMmrHistory, INITIAL_MMR, isMvpMatch, type MmrEvent, type MmrMode } from "../../services/statistics-mmr.js";
+import { SurvivorMmrDetails, SurvivorMmrExplanation } from "./SurvivorMmrDetails.js";
+import { SURVIVOR_MMR_CONFIG } from "../../services/survivor-mmr.js";
 import { StatisticsOverview } from "./StatisticsOverview.js";
 import { statisticsCharacterPortrait, statisticsImage } from "./StatisticsRankings.js";
 import { communityRpc, type CommunityPlayer } from "../../services/community.js";
@@ -499,6 +501,7 @@ function MatchHistoryCard({ match, mmr, onEdit, onDelete, onInspectPlayer }: { m
       <time dateTime={match.playedAt ?? undefined}>{formatMatchDate(match)}</time>
       <strong className="statistics-match-duration">{match.durationLabel ?? "--:--"}</strong>
       <span className="statistics-match-source">Ajouté le {formatTimestamp(match.importedAt)}</span>
+      {mmr?.performance && <SurvivorMmrDetails event={mmr} />}
       <div className="statistics-match-actions">
         {onEdit && <button type="button" className="statistics-action edit" title="Modifier la partie" onClick={() => onEdit(match)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 4 4M4 20l4-1L20 7a2.8 2.8 0 0 0-4-4L4 15Z" /></svg><span>Modifier</span></button>}
         {onDelete && <button type="button" className="statistics-action delete" title="Supprimer la partie" onClick={() => onDelete(match)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5" /></svg><span>Supprimer</span></button>}
@@ -613,7 +616,7 @@ function MmrPanel({
   const selectedKiller = mode.endsWith("killer") ? (killerOptions.includes(killer) ? killer : killerOptions[0] ?? "") : "";
   const series = events.filter(event => event.mode === mode && (!selectedKiller || event.killerName?.toLowerCase() === selectedKiller.toLowerCase()));
   const points = buildMmrChartPoints(series, range);
-  const currentMmr = series.at(-1)?.after ?? INITIAL_MMR;
+  const currentMmr = series.at(-1)?.after ?? (mode.endsWith("survivor") ? SURVIVOR_MMR_CONFIG.initialRating : INITIAL_MMR);
 
   return <section className="statistics-mmr-section" aria-label="Évolution du MMR">
     <div className="statistics-mmr-toolbar">
@@ -652,7 +655,8 @@ function MmrPanel({
         <small>{selectedKiller || mmrModeLabel(mode)} · départ {series[0]?.before ?? INITIAL_MMR}</small>
       </div>
     </div>
-    {onSetRating && series.length > 0 && <MmrAdjustmentForm key={`${mode}:${selectedKiller}`} currentMmr={currentMmr} onSave={rating => onSetRating(mode, selectedKiller, rating)} />}
+    {mode.endsWith("survivor") && <SurvivorMmrExplanation />}
+    {onSetRating && mode.endsWith("killer") && series.length > 0 && <MmrAdjustmentForm key={`${mode}:${selectedKiller}`} currentMmr={currentMmr} onSave={rating => onSetRating(mode, selectedKiller, rating)} />}
     {series.length === 0
       ? <p className="statistics-empty">Aucune partie enregistrée pour {mmrModeLabel(mode).toLowerCase()}.</p>
       : points.length < 2
@@ -719,9 +723,9 @@ function MmrChart({ points }: { points: readonly MmrChartPoint[] }) {
   const maxTime = points.at(-1)?.at ?? minTime + 1;
   const span = Math.max(1, maxTime - minTime);
   const ratings = points.map((point) => point.rating);
-  const minMmr = Math.floor((Math.min(...ratings) - 18) / 9) * 9;
-  const maxMmr = Math.ceil((Math.max(...ratings) + 18) / 9) * 9;
-  const mmrSpan = Math.max(9, maxMmr - minMmr);
+  const minMmr = Math.floor((Math.min(...ratings) - 20) / 10) * 10;
+  const maxMmr = Math.ceil((Math.max(...ratings) + 20) / 10) * 10;
+  const mmrSpan = Math.max(10, maxMmr - minMmr);
   const x = (at: number) => plot.left + ((at - minTime) / span) * (width - plot.left - plot.right);
   const y = (rating: number) => plot.top + ((maxMmr - rating) / mmrSpan) * (height - plot.top - plot.bottom);
   const coordinates = points.map((point) => ({ x: x(point.at), y: y(point.rating) }));

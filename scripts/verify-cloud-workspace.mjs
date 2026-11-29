@@ -74,8 +74,8 @@ try {
     }
     if (url.pathname === "/rest/v1/rpc/admin_set_player_mmr") {
       assert.equal(userId, users.alice.id);
-      assert.deepEqual(body, { target_user: users.bob.id, selected_mode: "1v4-survivor", selected_killer: "", rating: 825 });
-      const adjustments = { "1v4-survivor": { matchId: match.id, at: match.playedAt, rating: body.rating } };
+      assert.deepEqual(body, { target_user: users.bob.id, selected_mode: "1v4-killer", selected_killer: "The Trapper", rating: 825 });
+      const adjustments = { "1v4-killer:the trapper": { matchId: killerMatch.id, at: killerMatch.playedAt, rating: body.rating } };
       mmrAdjustments.set(body.target_user, adjustments);
       return reply(adjustments);
     }
@@ -168,6 +168,7 @@ try {
       await administration.getByRole("row").filter({ hasText: users.bob.email }).getByRole("button", { name: "Modifier le MMR" }).click();
       const mmrDialog = page.getByRole("dialog", { name: "Statistiques de Bob Behaviour" });
       assert.equal(await mmrDialog.getByLabel("Échelle de temps").inputValue(), "all");
+      await mmrDialog.getByLabel("Mode de jeu", { exact: true }).selectOption("1v4-killer");
       await mmrDialog.getByLabel("MMR après le dernier match").fill("825");
       await mmrDialog.getByRole("button", { name: "Enregistrer le MMR" }).click();
       await mmrDialog.getByRole("status").filter({ hasText: "MMR enregistré." }).waitFor();
@@ -192,6 +193,7 @@ try {
     assert.equal(await page.getByTitle("Supprimer la partie", { exact: true }).count(), admin ? 2 : 0);
     if (!admin && mmrAdjustments.has(user.id)) {
       await page.getByRole("tab", { name: "MMR", exact: true }).click();
+      await page.getByLabel("Mode de jeu", { exact: true }).selectOption("1v4-killer");
       await page.locator(".statistics-mmr-current strong").filter({ hasText: /^825$/ }).waitFor();
       assert.equal(await page.getByRole("button", { name: "Enregistrer le MMR" }).count(), 0);
     }

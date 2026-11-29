@@ -29,6 +29,7 @@ export interface MatchHistoryParticipant {
 }
 
 export interface MatchHistoryEntry {
+  sharedMatchId?: string | undefined;
   communityPlayer?: CommunityPlayer | undefined;
   survivalTimeLabel?: string | null | undefined;
   emblemIconUrls?: string[] | undefined;
@@ -234,6 +235,7 @@ function readMatchHistoryEntry(value: unknown): MatchHistoryEntry | null {
   if (!id || !characterName || !sourceUrl || !importedAt) return null;
   return {
     id,
+    ...(typeof value.sharedMatchId === "string" && /^[a-f0-9]{64}$/.test(value.sharedMatchId) ? { sharedMatchId: value.sharedMatchId } : {}),
     role: value.role === "killer" || value.role === "survivor" ? value.role : "unknown",
     characterName: terrifierName(characterName),
     survivalTimeLabel: textOrNull(value.survivalTimeLabel),

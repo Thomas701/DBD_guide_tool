@@ -13,7 +13,7 @@ test("calcule le MMR chronologiquement et sépare chaque tueur", () => {
   ]);
 
   assert.deepEqual(events.map(({ matchId, before, delta, after }) => ({ matchId, before, delta, after })), [
-    { matchId: "survivor-win", before: 600, delta: 9, after: 609 },
+    { matchId: "survivor-win", before: 600, delta: 0, after: 600 },
     { matchId: "nurse-1", before: 600, delta: -9, after: 591 },
     { matchId: "dredge", before: 600, delta: 9, after: 609 },
     { matchId: "nurse-2", before: 591, delta: 0, after: 591 },
@@ -51,13 +51,13 @@ test("le MMR réglé après un match recale le passé et les nouvelles parties p
   assert.equal(calculateMmrHistory([next, win], adjustments)[0]?.before, 791);
 });
 
-test("sépare les modes survivant et applique une majorité stricte", () => {
+test("sépare les modes survivant et suspend le calcul sans emblèmes", () => {
   const oneVsFour = match("one", "2026-01-01T00:00:00.000Z", "survivor", "Meg Thomas", [survivor(20), survivor(30), survivor(40)], 10);
   const twoVsEight = { ...match("two", "2026-01-02T00:00:00.000Z", "survivor", "Jake Park", [survivor(10), survivor(20), survivor(30)], 20), queueLabel: "2v8" };
   const events = calculateMmrHistory([oneVsFour, twoVsEight]);
 
   assert.deepEqual(events.map(({ mode, delta, after }) => ({ mode, delta, after })), [
-    { mode: "1v4-survivor", delta: -9, after: 591 },
+    { mode: "1v4-survivor", delta: 0, after: 600 },
     { mode: "2v8-survivor", delta: 0, after: 600 },
   ]);
 });
@@ -69,7 +69,7 @@ test("un mode spécial ne modifie jamais les séries MMR normales", () => {
   const legacy = { ...normal, id: "legacy", resultLabel: "Lights Out Merciless Killer" };
   const next = { ...normal, id: "next", playedAt: "2026-11-07T02:00:00.000Z" };
   assert.deepEqual(calculateMmrHistory([normal, special, unknownMode, legacy, next]).map(event => [event.matchId, event.before, event.after]), [
-    ["normal", 600, 609], ["legacy", 600, 609], ["lights-out", 609, 618], ["next", 609, 618],
+    ["legacy", 600, 609], ["normal", 600, 609], ["lights-out", 609, 618], ["next", 609, 618],
   ]);
 });
 
@@ -79,7 +79,7 @@ test("Lights Out utilise les mêmes gains survivant dans un classement séparé"
   const loss = { ...lights, id: "lights-loss", score: 0, playedAt: "2026-11-07T02:00:00.000Z" };
   const events = calculateMmrHistory([normal, lights, loss]);
   assert.deepEqual(events.map(event => [event.mode, event.delta, event.before, event.after]), [
-    ["1v4-survivor", 9, 600, 609], ["lights-out-survivor", 9, 600, 609], ["lights-out-survivor", -9, 609, 600],
+    ["1v4-survivor", 0, 600, 600], ["lights-out-survivor", 0, 600, 600], ["lights-out-survivor", 0, 600, 600],
   ]);
 });
 
