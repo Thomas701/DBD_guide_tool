@@ -4,7 +4,7 @@ import { communityRpc, type LeaderboardPlayer } from "./community.js";
 export const LEADERBOARD_MODES = [["1v4-survivor", "1 contre 4 · Survivant"], ["1v4-killer", "1 contre 4 · Tueur"], ["2v8-survivor", "2 contre 8 · Survivant"], ["2v8-killer", "2 contre 8 · Tueur"], ["lights-out-survivor", "Lights Out · Survivant"], ["lights-out-killer", "Lights Out · Tueur"]];
 export interface LeaderboardFilters { mode: string; killer: string; page: number }
 export interface LeaderboardResult { total: number; players: LeaderboardPlayer[]; killers: string[] }
-const FILTERS_KEY = "dbd-build-tool.leaderboard-filters", CACHE_KEY = "dbd-build-tool.leaderboard-cache-v4";
+const FILTERS_KEY = "dbd-build-tool.leaderboard-filters", CACHE_KEY = "dbd-build-tool.leaderboard-cache-v5";
 type CacheEntry = { at: number; data: LeaderboardResult };
 
 export function invalidateLeaderboard(): void {

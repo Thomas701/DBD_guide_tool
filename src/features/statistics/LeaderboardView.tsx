@@ -6,6 +6,7 @@ import { cachedLeaderboard, LEADERBOARD_MODES as MODES, loadLeaderboard, readLea
 import { PlayerStatisticsButton } from "../../components/PlayerStatisticsButton.js";
 import { CommunityPagination } from "../account/AdministrationView.js";
 import { SurvivorMmrExplanation } from "./SurvivorMmrDetails.js";
+import { MmrRankBadge, MmrRankLegend } from "../../components/MmrRankBadge.js";
 
 export function LeaderboardView({ onInspect, descriptionOverrides = {}, perkNames = {} }: { onInspect?: ((player: CommunityPlayer) => void) | undefined; descriptionOverrides?: Record<string, string>; perkNames?: Record<string, string> }) {
   const [selectedPerk, setSelectedPerk] = useState<{ url: string; label: string | null } | null>(null);
@@ -33,15 +34,16 @@ export function LeaderboardView({ onInspect, descriptionOverrides = {}, perkName
     {error && <p role="alert">{error}</p>}{loading ? <p role="status">Chargement du classement…</p> : <>
       {killerMode && !killer ? <p>Choisissez un tueur pour afficher son classement.</p> : <>
         <p className="community-note">Les séries concernent les dernières parties de cette sélection. Une inversion démarre une nouvelle série à la dernière partie ; un MMR inchangé ou un match nul ou indéterminé remet la série correspondante à zéro.</p>
-        <div className="community-table-scroll"><table><thead><tr><th>Rang</th><th>Pseudo</th><th>Build le plus joué</th><th>MMR estimé</th><th>MMR Streak</th><th>Win Streak</th><th>Victoires</th><th>Défaites</th><th>Statistiques</th></tr></thead>
-          <tbody>{data.players.map(player => <tr key={player.user_id}><td>{player.rank}</td><th scope="row"><div className="leaderboard-identity">
+        <MmrRankLegend />
+        <div className="community-table-scroll"><table><thead><tr><th>Position</th><th>Pseudo</th><th>Build le plus joué</th><th>MMR estimé</th><th>Rang</th><th>MMR Streak</th><th>Win Streak</th><th>Victoires</th><th>Défaites</th><th>Statistiques</th></tr></thead>
+          <tbody>{data.players.map(player => <tr key={player.user_id}><td>{player.rated_matches > 0 ? player.rank : "—"}</td><th scope="row"><div className="leaderboard-identity">
             {player.favorite_character && <img className="leaderboard-portrait" src={statisticsCharacterPortrait(player.favorite_character.name, player.favorite_character.image) ?? undefined} alt={player.favorite_character.name} title={player.favorite_character.name} loading="lazy" />}
             <span className="leaderboard-nickname" title={player.nickname}>{player.nickname}</span>
           </div></th><td><div className="leaderboard-build">{player.favorite_build?.length === 4 ? player.favorite_build.map(icon => {
             const perk = perkFor(icon.label ?? "", icon.url);
             const name = (perk && (perkNames[perk.id] ?? perk.name.fr ?? perk.name.en)) || icon.label || "Perk inconnue";
             return <button type="button" key={icon.url} title={name} aria-label={`Description de ${name}`} onClick={() => setSelectedPerk(icon)}><img src={statisticsImage(icon.url, icon.label ?? "") ?? undefined} alt="" loading="lazy" /><span className="leaderboard-perk-tooltip" role="tooltip">{name}</span></button>;
-          }) : <span className="leaderboard-no-build">Aucun build complet</span>}</div></td><td>{player.mmr}</td><td><Streak value={player.mmr_streak} mmr /></td><td><Streak value={player.win_streak} /></td><td>{player.wins}</td><td>{player.losses}</td><td><PlayerStatisticsButton player={player} onInspect={onInspect} /></td></tr>)}</tbody></table></div>
+          }) : <span className="leaderboard-no-build">Aucun build complet</span>}</div></td><td>{player.mmr}</td><td><MmrRankBadge rating={player.mmr} ratedMatches={player.rated_matches} /></td><td><Streak value={player.mmr_streak} mmr /></td><td><Streak value={player.win_streak} /></td><td>{player.wins}</td><td>{player.losses}</td><td><PlayerStatisticsButton player={player} onInspect={onInspect} /></td></tr>)}</tbody></table></div>
         {!data.players.length && <p>Aucune partie classée dans cette sélection.</p>}
         <CommunityPagination page={page} total={data.total} onChange={page => setFilters({ ...filters, page })} />
       </>}

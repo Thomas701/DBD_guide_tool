@@ -1,5 +1,7 @@
 # Estimation du MMR survivant — survivor-performance-v1
 
+Ce document conserve l’analyse de la v1. Le fonctionnement actuel est décrit dans [SURVIVOR_MMR_V2.md](SURVIVOR_MMR_V2.md).
+
 ## Architecture et données vérifiées
 
 L’application React/Vite est publiée sur GitHub Pages. Supabase conserve les profils, statistiques et parties en JSONB ; la collecte Behaviour est assurée par la fonction `sync-statistics`. Les parties sont uniques par `(user_id, match_id)`, les suppressions sont des marqueurs et les corrections sont conservées par le collecteur. L’application recalcule ses courbes depuis ces archives ; PostgreSQL calcule le classement public avec ses droits propres. Aucun score envoyé par le navigateur ne peut modifier le classement.

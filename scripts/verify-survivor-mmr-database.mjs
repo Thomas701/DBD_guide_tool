@@ -38,6 +38,8 @@ do $$ declare e jsonb; a record; begin
     assert abs(coalesce((a.performance->>'finalScore')::float8,0)-coalesce((e->'performance'->>'finalScore')::float8,0))<1e-9,'Score mismatch';
     assert abs((a.performance->>'streakMultiplier')::float8-(e->'performance'->>'streakMultiplier')::float8)<1e-9,'Streak mismatch';
     assert a.performance->'values'=e->'performance'->'values','Criterion mismatch';
+    assert abs((a.performance->>'expected')::float8-(e->'performance'->>'expected')::float8)<1e-12,'Personal threshold mismatch';
+    assert a.performance->>'expectationSource'='internal-reference','Unexpected opponent dependency';
   end loop;
 end $$;
 select set_config('request.jwt.claim.sub','${syntheticUser}',true);
@@ -56,6 +58,7 @@ do $$ declare p record; result jsonb; player jsonb; expected_rating int; begin
     select after_rating into strict expected_rating from actual_events a join expected_events x on x.e->>'matchId'=a.match_id and x.e->>'user_id'=a.user_id::text
       where a.user_id=p.user_id and x.e->>'mode'=p.mode order by x.e->>'at' collate "C" desc,a.match_id collate "C" desc limit 1;
     assert (player->>'mmr')::int=expected_rating,format('Leaderboard and history differ: mode=%s expected=%s actual=%s',p.mode,expected_rating,player->>'mmr');
+    assert (player->>'rated_matches')::int=(select count(*) from expected_events where e->>'user_id'=p.user_id::text and e->>'mode'=p.mode and e->'performance'->>'finalScore' is not null),'Rated game count mismatch';
   end loop;
 end $$;
 rollback;

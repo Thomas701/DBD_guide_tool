@@ -40,9 +40,13 @@ try {
     await dialog.waitFor({ state: "hidden" });
   }
   await page.getByRole("tab", { name: "MMR", exact: true }).click();
-  assert.equal(await page.locator(".statistics-mmr-current strong").innerText(), String(expected.at(-1).after));
+  assert.equal(await page.locator(".statistics-mmr-current > strong").innerText(), String(expected.at(-1).after));
+  assert.equal(await page.locator(".statistics-mmr-current .mmr-rank-badge.provisional").count(), 1);
   await page.locator(".survivor-mmr-explanation summary").click();
   assert.match(await page.locator(".survivor-mmr-explanation").innerText(), /25 %/);
+  assert.match(await page.locator(".survivor-mmr-explanation").innerText(), /1200/);
+  await page.getByLabel("Mode de jeu", { exact: true }).selectOption("2v8-survivor");
+  assert.equal(await page.locator(".statistics-mmr-current .rank-unrated").count(), 1);
   assert.deepEqual(errors, []);
   console.log("MMR, détail des contributions, graphiques, explication et dialogue mobile : OK.");
 } finally { await browser?.close(); await server.close(); }

@@ -1,13 +1,13 @@
 import type { MatchHistoryEntry } from "./statistics.js";
 
 export const SURVIVOR_MMR_CONFIG = {
-  version: "survivor-performance-v1",
+  version: "survivor-performance-v2",
   initialRating: 600,
+  referenceRating: 600,
   weights: { escape: 25, team: 15, objectives: 20, altruism: 20, chase: 15, survival: 5 },
-  k: 32, eloScale: 400, bloodpointInfluence: 0.05, bloodpointCap: 40_000,
+  k: 32, performanceScale: 1200, bloodpointInfluence: 0.05, bloodpointCap: 40_000,
   minimumCoverage: 0.6, minimumActionEmblems: 2,
-  minimumRating: 0, maximumRating: 100_000, maximumDelta: 37,
-  streaksEnabled: true, maximumStreakMultiplier: 1.15, streakMultipliers: [1, 1, 1, 1.05, 1.08, 1.1, 1.12, 1.15],
+  minimumRating: 0, maximumRating: 3000, maximumDelta: 32,
 };
 export type SurvivorMmrConfig = typeof SURVIVOR_MMR_CONFIG;
 export type PerformanceCriterion = keyof SurvivorMmrConfig["weights"];
@@ -23,8 +23,8 @@ const expr = (op: Exclude<Expression, string | number>["op"], ...args: Expressio
 export const MMR_FORMULAS = {
   score: expr("+", 50, expr("*", "coverage", expr("-", expr("/", expr("*", 100, "weighted_points"), "available_weight"), 50))),
   bloodpoints: expr("+", expr("*", expr("-", 1, "bp_influence"), "score"), expr("*", expr("*", 100, "bp_influence"), "bp")),
-  expected: expr("/", 1, expr("+", 1, expr("pow", 10, expr("/", expr("-", "opponent", "rating"), "elo_scale")))),
-  delta: expr("*", expr("*", "k", expr("-", expr("/", "final_score", 100), "expected")), "multiplier"),
+  expected: expr("/", 1, expr("+", 1, expr("pow", 10, expr("/", expr("-", "reference_rating", "rating"), "performance_scale")))),
+  delta: expr("*", "k", expr("-", expr("/", "final_score", 100), "expected")),
 } satisfies Record<string, Expression>;
 export function evaluateMmrFormula(expression: Expression, values: Record<string, number>): number {
   if (typeof expression === "number") return expression;
@@ -51,7 +51,7 @@ export interface SurvivorPerformance {
   finalScore: number | null;
   bloodpointContribution: number | null;
   expected: number;
-  opponentSource: "neutral" | "historical";
+  expectationSource: "internal-reference";
   streakBefore: number;
   streakMultiplier: number;
   rawDelta: number;
@@ -79,7 +79,7 @@ export function survivorEmblem(match: Pick<MatchHistoryEntry, "emblemIconUrls" |
 }
 
 export function calculateSurvivorMmr(match: MatchHistoryEntry, rating: number, streakBefore = 0,
-  config: SurvivorMmrConfig = SURVIVOR_MMR_CONFIG, historicalOpponentRating: number | null = null): SurvivorMmrResult {
+  config: SurvivorMmrConfig = SURVIVOR_MMR_CONFIG): SurvivorMmrResult {
   const anomalies: string[] = [];
   const peers = match.participants.filter(p => p.role === "survivor");
   const expectedPeers = match.queueLabel === "2v8" ? 7 : 3;
@@ -112,18 +112,17 @@ export function calculateSurvivorMmr(match: MatchHistoryEntry, rating: number, s
   if (!validBp) anomalies.push("Bloodpoints absents, invalides ou au-dessus du plafond brut : ignorés");
   const bp = validBp ? Math.min(1, Math.max(0, match.score! / config.bloodpointCap)) : null;
   const finalScore = score === null ? null : bp === null ? score : evaluateMmrFormula(MMR_FORMULAS.bloodpoints, { score, bp, bp_influence: config.bloodpointInfluence });
-  const opponent = historicalOpponentRating !== null && Number.isFinite(historicalOpponentRating) && historicalOpponentRating >= config.minimumRating && historicalOpponentRating <= config.maximumRating ? historicalOpponentRating : null;
-  const expected = opponent === null ? 0.5 : evaluateMmrFormula(MMR_FORMULAS.expected, { opponent, rating, elo_scale: config.eloScale });
-  const rawDelta = finalScore === null ? 0 : evaluateMmrFormula(MMR_FORMULAS.delta, { k: config.k, final_score: finalScore, expected, multiplier: 1 });
-  const continues = rawDelta !== 0 && Math.sign(rawDelta) === Math.sign(streakBefore);
-  const streakMultiplier = config.streaksEnabled && continues
-    ? Math.min(config.maximumStreakMultiplier, config.streakMultipliers[Math.min(Math.abs(streakBefore), config.streakMultipliers.length - 1)] ?? 1) : 1;
-  const scaled = finalScore === null ? 0 : evaluateMmrFormula(MMR_FORMULAS.delta, { k: config.k, final_score: finalScore, expected, multiplier: streakMultiplier });
-  const rounded = Math.sign(scaled) * Math.floor(Math.abs(scaled) + 0.5);
+  const expected = expectedSurvivorPerformance(rating, config);
+  const rawDelta = finalScore === null ? 0 : evaluateMmrFormula(MMR_FORMULAS.delta, { k: config.k, final_score: finalScore, expected });
+  const rounded = Math.sign(rawDelta) * Math.floor(Math.abs(rawDelta) + 0.5);
   const after = Math.min(config.maximumRating, Math.max(config.minimumRating, rating + Math.min(config.maximumDelta, Math.max(-config.maximumDelta, rounded))));
   const delta = after - rating;
-  return { delta, reason: finalScore === null ? "Données insuffisantes : MMR inchangé" : `Performance ${finalScore.toFixed(1)}/100 · attente ${(expected * 100).toFixed(1)} % · série ×${streakMultiplier}`,
+  return { delta, reason: finalScore === null ? "Données insuffisantes : MMR inchangé" : `Performance ${finalScore.toFixed(1)}/100 · seuil ${(expected * 100).toFixed(1)}/100`,
     performance: { version: config.version, reliability: !reliable ? "insufficient" : coverage === 1 ? "complete" : "degraded",
       coverage, values, contributions, score, finalScore, bloodpointContribution: bp === null ? null : 100 * config.bloodpointInfluence * bp,
-      expected, opponentSource: opponent === null ? "neutral" : "historical", streakBefore, streakMultiplier, rawDelta, anomalies } };
+      expected, expectationSource: "internal-reference", streakBefore, streakMultiplier: 1, rawDelta, anomalies } };
+}
+
+export function expectedSurvivorPerformance(rating: number, config: SurvivorMmrConfig = SURVIVOR_MMR_CONFIG): number {
+  return evaluateMmrFormula(MMR_FORMULAS.expected, { rating, reference_rating: config.referenceRating, performance_scale: config.performanceScale });
 }

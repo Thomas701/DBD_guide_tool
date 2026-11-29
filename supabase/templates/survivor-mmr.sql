@@ -4,12 +4,13 @@ create temporary table survivor_mmr_integrity on commit drop as
   select count(*) as matches,md5(coalesce(string_agg(user_id::text || match_id || entry::text || deleted::text,'' order by user_id,match_id),'')) as digest from public.player_matches;
 
 -- Private, durable recovery point. No user/collector can read or modify the backup.
-create table public.mmr_migration_backups(version text primary key, created_at timestamptz not null default now(), snapshot jsonb not null);
+create table if not exists public.mmr_migration_backups(version text primary key, created_at timestamptz not null default now(), snapshot jsonb not null);
 alter table public.mmr_migration_backups enable row level security;
 revoke all on public.mmr_migration_backups from public, anon, authenticated;
-insert into public.mmr_migration_backups(version,snapshot) values ('survivor-performance-v1',jsonb_build_object(
+insert into public.mmr_migration_backups(version,snapshot) values ('@VERSION@',jsonb_build_object(
   'matches',(select coalesce(jsonb_agg(to_jsonb(m)),'[]') from public.player_matches m),
   'adjustments',(select coalesce(jsonb_agg(jsonb_build_object('user_id',s.user_id,'mmr_adjustments',s.mmr_adjustments)),'[]') from public.player_statistics s),
+  'functions',(select jsonb_agg(pg_get_functiondef(p.oid)) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname in ('player_leaderboard','survivor_mmr_performance','survivor_mmr_history','survivor_mmr_emblem','survivor_mmr_escape')),
   'leaderboard',(select pg_get_functiondef('public.player_leaderboard(text,text,integer)'::regprocedure)),
   'admin_mmr',(select pg_get_functiondef('public.admin_set_player_mmr(uuid,text,text,integer)'::regprocedure)),
   'public_entry',(select pg_get_functiondef('public.statistics_public_entry(jsonb)'::regprocedure))));
@@ -25,17 +26,17 @@ do $$ declare previous_identity text := current_setting('request.jwt.claim.sub',
       killers:=killers || jsonb_build_array(jsonb_build_object('mode',k.mode,'killer',k.name,'result',public.player_leaderboard(k.mode,k.name)));
     end loop;
     perform set_config('request.jwt.claim.sub',coalesce(previous_identity,''),true);
-    update public.mmr_migration_backups set snapshot=snapshot || jsonb_build_object('legacy_leaderboards',results,'killer_leaderboards',killers) where version='survivor-performance-v1';
+    update public.mmr_migration_backups set snapshot=snapshot || jsonb_build_object('legacy_leaderboards',results,'killer_leaderboards',killers) where version='@VERSION@';
   end if;
 end $$;
 
-create function public.survivor_mmr_escape(label text) returns double precision
+create or replace function public.survivor_mmr_escape(label text) returns double precision
 language sql immutable set search_path = '' as $$
   select case when label ~* 'escaped|évasion|échapp|hatch|trappe' then 1.0
     when label ~* 'dead|killed|sacrificed|mori|mort|sacrifi|disconnect|surrender|abandon' then 0.0 end;
 $$;
 
-create function public.survivor_mmr_emblem(entry jsonb, emblem text) returns double precision
+create or replace function public.survivor_mmr_emblem(entry jsonb, emblem text) returns double precision
 language sql immutable set search_path = '' as $$
   with levels as (
     select (regexp_match(url, '(?i)(?:^|/)Emblem_Survivor_' || emblem || '_([0-4])\.png(?:[?#].*)?$'))[1]::double precision / 4 as level
@@ -47,7 +48,7 @@ language sql immutable set search_path = '' as $$
   ) select case when min(level)=max(level) then min(level) end from levels;
 $$;
 
-create function public.survivor_mmr_performance(entry jsonb, rating double precision, streak_before integer) returns jsonb
+create or replace function public.survivor_mmr_performance(entry jsonb, rating double precision, streak_before integer) returns jsonb
 language plpgsql immutable set search_path = '' as $$
 declare
   config constant jsonb := '@CONFIG@'::jsonb;
@@ -56,10 +57,13 @@ declare
   available_weight double precision := 0; total_weight double precision := 0; weighted_points double precision := 0;
   coverage double precision; key text; weight double precision; val double precision; action_count integer;
   score double precision; final_score double precision; bp double precision; bp_influence double precision := (config->>'bloodpointInfluence')::double precision;
-  expected double precision := 0.5; raw_delta double precision := 0; multiplier double precision := 1;
-  k double precision := (config->>'k')::double precision; scaled double precision := 0;
+  reference_rating double precision := (config->>'referenceRating')::double precision;
+  performance_scale double precision := (config->>'performanceScale')::double precision;
+  expected double precision; raw_delta double precision := 0;
+  k double precision := (config->>'k')::double precision;
   delta integer := 0; after_rating double precision; reliable boolean;
 begin
+  expected := @EXPECTED@;
   expected_peers := case when entry->>'queueLabel'='2v8' then 7 else 3 end;
   select count(*),count(public.survivor_mmr_escape(p->>'resultLabel')),coalesce(sum(public.survivor_mmr_escape(p->>'resultLabel')),0)
     into peer_count,known_count,escaped_count
@@ -90,11 +94,7 @@ begin
   final_score := case when bp is null then score else @BLOODPOINTS@ end;
   if final_score is not null then
     raw_delta := @DELTA@;
-    if (config->>'streaksEnabled')::boolean and sign(raw_delta)=sign(streak_before) and raw_delta<>0 then
-      multiplier := least((config->>'maximumStreakMultiplier')::double precision,(config->'streakMultipliers'->>least(abs(streak_before),jsonb_array_length(config->'streakMultipliers')-1))::double precision);
-    end if;
-    scaled := @DELTA@;
-    delta := sign(scaled)*floor(abs(scaled)+0.5);
+    delta := sign(raw_delta)*floor(abs(raw_delta)+0.5);
     delta := greatest(-(config->>'maximumDelta')::integer,least((config->>'maximumDelta')::integer,delta));
   end if;
   after_rating:=greatest((config->>'minimumRating')::double precision,least((config->>'maximumRating')::double precision,rating+delta));
@@ -102,13 +102,13 @@ begin
   return jsonb_build_object('delta',delta,'performance',jsonb_build_object('version',config->>'version',
     'reliability',case when not reliable then 'insufficient' when coverage=1 then 'complete' else 'degraded' end,
     'coverage',coverage,'values',vals,'contributions',contributions,'score',score,'finalScore',final_score,
-    'bloodpointContribution',100*bp_influence*bp,'expected',expected,'opponentSource','neutral',
-    'streakBefore',streak_before,'streakMultiplier',multiplier,'rawDelta',raw_delta,'anomalies',anomalies));
+    'bloodpointContribution',100*bp_influence*bp,'expected',expected,'expectationSource','internal-reference',
+    'streakBefore',streak_before,'streakMultiplier',1,'rawDelta',raw_delta,'anomalies',anomalies));
 end;
 $$;
 
 -- A fresh replay reads one MVCC snapshot. Inserts, corrections and tombstones automatically rebuild all later events.
-create function public.survivor_mmr_history(target_user uuid, selected_mode text)
+create or replace function public.survivor_mmr_history(target_user uuid, selected_mode text)
 returns table(match_id text, before_rating integer, delta integer, after_rating integer, performance jsonb)
 language plpgsql stable set search_path = '' as $$
 declare
@@ -150,8 +150,9 @@ do $$ declare previous_identity text := current_setting('request.jwt.claim.sub',
   select user_id::text into first_user from public.player_profiles order by user_id limit 1;
   if first_user is not null then
     perform set_config('request.jwt.claim.sub',first_user,true);
-    for k in select value from public.mmr_migration_backups b,jsonb_array_elements(b.snapshot->'killer_leaderboards') where b.version='survivor-performance-v1' loop
-      assert public.player_leaderboard(k->>'mode',k->>'killer')=k->'result','Killer leaderboard changed';
+    for k in select value from public.mmr_migration_backups b,jsonb_array_elements(b.snapshot->'killer_leaderboards') where b.version='@VERSION@' loop
+      assert jsonb_set(public.player_leaderboard(k->>'mode',k->>'killer'),'{players}',
+        (select coalesce(jsonb_agg(value-'rated_matches'),'[]') from jsonb_array_elements(public.player_leaderboard(k->>'mode',k->>'killer')->'players')))=k->'result','Killer leaderboard changed';
     end loop;
     perform set_config('request.jwt.claim.sub',coalesce(previous_identity,''),true);
   end if;

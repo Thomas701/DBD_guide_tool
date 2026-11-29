@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { calculateMmrHistory } from "../src/services/statistics-mmr.js";
-import { calculateSurvivorMmr, survivorEmblem, SURVIVOR_MMR_CONFIG as config } from "../src/services/survivor-mmr.js";
+import { calculateSurvivorMmr, expectedSurvivorPerformance, survivorEmblem, SURVIVOR_MMR_CONFIG as config } from "../src/services/survivor-mmr.js";
 import { performanceMatch } from "./fixtures/survivor-mmr.js";
 
 
@@ -19,12 +19,15 @@ test("les quatre participants peuvent tous gagner ou tous perdre sans classement
     assert.deepEqual([0, 1, 2, 3].map(() => calculateSurvivorMmr(m, 600).delta), [delta, delta, delta, delta]);
   }
 });
-test("le niveau historique comparable du tueur change les gains ; une valeur invalide reste neutre", () => {
-  const match = performanceMatch();
-  assert.ok(calculateSurvivorMmr(match, 600, 0, config, 1000).delta > calculateSurvivorMmr(match, 600, 0, config, 600).delta);
-  assert.ok(calculateSurvivorMmr(match, 600, 0, config, 200).delta < calculateSurvivorMmr(match, 600, 0, config, 600).delta);
-  assert.equal(calculateSurvivorMmr(match, 600, 0, config, Infinity).performance.expected, 0.5);
-  assert.ok(Number.isFinite(calculateSurvivorMmr(match, 0, 0, config, 100_000).delta));
+test("le seuil est continu et dépend du seul MMR du survivant, sans MMR adverse", () => {
+  assert.equal(expectedSurvivorPerformance(600), 0.5);
+  assert.ok(Math.abs(expectedSurvivorPerformance(1000) - 0.6829859869471913) < 1e-12);
+  assert.ok(expectedSurvivorPerformance(1400) > 0.82);
+  const sample = { ...performanceMatch("seventy", 3, true, false), score: null };
+  assert.equal(calculateSurvivorMmr(sample, 600).delta, 6);
+  assert.equal(calculateSurvivorMmr(sample, 1400).delta, -4);
+  assert.equal(calculateSurvivorMmr(sample, 1400).performance.expectationSource, "internal-reference");
+  assert.ok(expectedSurvivorPerformance(1000) - expectedSurvivorPerformance(999) < 0.001);
 });
 test("Bloodpoints élevés et mauvais emblèmes ne garantissent pas un gain ; l’altruisme est significatif", () => {
   assert.ok(calculateSurvivorMmr(performanceMatch("bp", 0, true, false), 600).delta < 0);
@@ -32,17 +35,27 @@ test("Bloodpoints élevés et mauvais emblèmes ne garantissent pas un gain ; l�
   const low = { ...high, emblemIconUrls: high.emblemIconUrls!.map(url => url.replace("Benevolent_2", "Benevolent_0")) };
   assert.equal(calculateSurvivorMmr(high, 600).performance.finalScore! - calculateSurvivorMmr(low, 600).performance.finalScore!, 9.5);
 });
-test("les séries se prolongent seulement dans le même sens et sont plafonnées ou désactivables", () => {
+test("les séries restent suivies sans amplifier les gains ou les pertes", () => {
   const win = performanceMatch();
   const loss = { ...performanceMatch("loss", 0, false, false), score: 0 };
-  for (const [streak, expected] of [[0, 1], [2, 1], [3, 1.05], [4, 1.08], [5, 1.1], [6, 1.12], [7, 1.15], [1000, 1.15], [-7, 1]]) {
-    assert.equal(calculateSurvivorMmr(win, 600, streak).performance.streakMultiplier, expected);
+  for (const streak of [0, 2, 3, 4, 5, 6, 7, 1000, -7]) {
+    assert.equal(calculateSurvivorMmr(win, 600, streak).delta, calculateSurvivorMmr(win, 600).delta);
+    assert.equal(calculateSurvivorMmr(win, 600, streak).performance.streakMultiplier, 1);
   }
-  assert.equal(calculateSurvivorMmr(loss, 600, -7).performance.streakMultiplier, 1.15);
-  assert.equal(calculateSurvivorMmr(win, 600, 7, { ...config, streaksEnabled: false }).performance.streakMultiplier, 1);
+  assert.equal(calculateSurvivorMmr(loss, 600, -7).delta, calculateSurvivorMmr(loss, 600).delta);
   const events = calculateMmrHistory(["a", "b", "c", "d", "e"].map(id => performanceMatch(id)));
   assert.deepEqual(events.map(e => e.performance?.streakBefore), [0, 1, 2, 3, 4]);
-  assert.deepEqual(events.map(e => e.delta), [16, 16, 16, 17, 17]);
+  assert.deepEqual(events.map(e => e.delta), [16, 16, 16, 15, 15]);
+});
+
+test("une performance constante stabilise le MMR au lieu de récompenser le volume indéfiniment", () => {
+  const sample = { ...performanceMatch("constant", 3, true, false), score: null };
+  const matches = Array.from({ length: 1000 }, (_, index) => ({ ...sample, id: `constant-${String(index).padStart(4, "0")}`,
+    playedAt: new Date(Date.UTC(2026, 0, 1) + index * 60_000).toISOString() }));
+  const events = calculateMmrHistory(matches);
+  assert.equal(events.at(-1)!.after, events[499]!.after);
+  assert.ok(events.at(-1)!.after > 980 && events.at(-1)!.after < 1100);
+  assert.equal(events.at(-1)!.delta, 0);
 });
 test("absence, Aucun et contradictions d’emblèmes sont distingués", () => {
   const zero = performanceMatch("none", 0);

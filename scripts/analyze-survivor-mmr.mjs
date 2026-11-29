@@ -74,7 +74,7 @@ const configurations = variants.map(([name, escape, team, actions]) => {
 });
 const sensitivityConfigs = {
   bloodpoints: { ...config, bloodpointInfluence: 0 },
-  streaks: { ...config, streaksEnabled: false },
+  stability: { ...config, performanceScale: Number.MAX_VALUE },
   altruism: { ...config, weights: { ...config.weights, altruism: 0 } },
   team: { ...config, weights: { ...config.weights, team: 0 } },
   emblems: { ...config, weights: { ...config.weights, objectives: 0, altruism: 0, chase: 0, survival: 0 } },

@@ -28,7 +28,7 @@ let previewRequests = 0;
 const leaderboardRequests = [];
 let leaderboardUnavailable = false;
 const favoriteBuild = ["Agitation", "Brutal Strength", "Unnerving Presence", "Iron Grasp"].map(label => ({ label, url: `https://assets.live.bhvraccount.com/perks/${label.replaceAll(" ", "")}.png` }));
-const rankedPlayers = Array.from({ length: 51 }, (_, index) => ({ rank: index + 1, user_id: index === 0 ? users.bob.id : `player-${index}`, nickname: index === 1 ? "Un pseudo beaucoup trop long pour tenir sur une seule ligne du classement" : `Joueur ${index + 1}`, mmr: 900 - index * 9, mmr_streak: 27, win_streak: -2, wins: 60 - index, losses: index, favorite_character: { name: "Jake Park", image: null }, favorite_build: favoriteBuild }));
+const rankedPlayers = Array.from({ length: 51 }, (_, index) => ({ rank: index + 1, user_id: index === 0 ? users.bob.id : `player-${index}`, nickname: index === 1 ? "Un pseudo beaucoup trop long pour tenir sur une seule ligne du classement" : `Joueur ${index + 1}`, mmr: 900 - index * 9, rated_matches: index === 49 ? 0 : index === 48 ? 4 : 60, mmr_streak: 27, win_streak: -2, wins: 60 - index, losses: index, favorite_character: { name: "Jake Park", image: null }, favorite_build: favoriteBuild }));
 const updatedAt = new Date().toISOString();
 let refreshes = 0;
 let offline = false;
@@ -433,7 +433,15 @@ try {
 
   await nav.getByRole("button", { name: "Classement", exact: true }).click();
   await page.locator(".community-page tbody tr").nth(49).waitFor();
-  assert.deepEqual(await page.locator(".community-table-scroll thead th").allTextContents(), ["Rang", "Pseudo", "Build le plus joué", "MMR estimé", "MMR Streak", "Win Streak", "Victoires", "Défaites", "Statistiques"]);
+  assert.deepEqual(await page.locator(".community-table-scroll thead th").allTextContents(), ["Position", "Pseudo", "Build le plus joué", "MMR estimé", "Rang", "MMR Streak", "Win Streak", "Victoires", "Défaites", "Statistiques"]);
+  assert.equal(await page.locator(".community-table-scroll tbody .mmr-rank-badge").count(), 50);
+  assert.equal(await page.locator(".community-table-scroll tbody .rank-unrated").count(), 1);
+  assert.equal(await page.locator(".community-table-scroll tbody .provisional").count(), 1);
+  await page.locator(".mmr-rank-legend summary").click();
+  assert.equal(await page.locator(".mmr-rank-grid svg").count(), 6);
+  assert.deepEqual(await page.locator(".mmr-rank-grid .mmr-rank-copy strong").allTextContents(), ["Cendre", "Bronze", "Argent", "Or", "Irisé", "Demon"]);
+  await page.screenshot({ path: ".tmp-ranks-leaderboard-desktop.png" });
+  await page.locator(".mmr-rank-legend summary").click();
   assert.equal(await page.locator(".leaderboard-portrait").first().getAttribute("alt"), "Jake Park");
   assert.equal(await page.locator(".leaderboard-build").first().getByRole("button").count(), 4);
   assert.ok(await page.locator(".leaderboard-nickname").nth(1).evaluate(element => element.scrollWidth > element.clientWidth));
