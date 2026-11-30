@@ -1,62 +1,45 @@
 import type { MatchHistoryEntry } from "./statistics.js";
+import {
+  emblemLevel, evaluatePerformance, expectedPerformance, type PerformanceEvaluation, type PerformanceSideConfig,
+} from "./performance-mmr.js";
 
+export { evaluateMmrFormula, MMR_FORMULAS, mmrFormulaSql } from "./performance-mmr.js";
+
+export type PerformanceCriterion = "emblems" | "escape" | "team";
+export type SurvivorEmblem = "Lightbringer" | "Benevolent" | "Evader" | "Unbroken";
+
+/**
+ * survivor-performance-v3: emblem signal aligned on the game's MMRScore steps (65 %), individual escape (20 %)
+ * and teammates' escapes (15 %). Bloodpoints are no longer used: nothing links them to the rating.
+ */
 export const SURVIVOR_MMR_CONFIG = {
-  version: "survivor-performance-v2",
+  side: "survivor",
+  version: "survivor-performance-v3",
   initialRating: 600,
   referenceRating: 600,
-  weights: { escape: 25, team: 15, objectives: 20, altruism: 20, chase: 15, survival: 5 },
-  k: 32, performanceScale: 1200, bloodpointInfluence: 0.05, bloodpointCap: 40_000,
-  minimumCoverage: 0.6, minimumActionEmblems: 2,
-  minimumRating: 0, maximumRating: 3000, maximumDelta: 32,
-};
+  performanceScale: 1200,
+  k: 32,
+  criteria: ["emblems", "escape", "team"],
+  weights: { emblems: 65, escape: 20, team: 15 },
+  emblems: { Lightbringer: "standard", Benevolent: "standard", Evader: "standard", Unbroken: "high" },
+  minimumCoverage: 0.6,
+  minimumActionEmblems: 2,
+  minimumRating: 0,
+  maximumRating: 3000,
+  maximumDelta: 32,
+} as const satisfies PerformanceSideConfig<PerformanceCriterion, SurvivorEmblem> & { minimumActionEmblems: number };
 export type SurvivorMmrConfig = typeof SURVIVOR_MMR_CONFIG;
-export type PerformanceCriterion = keyof SurvivorMmrConfig["weights"];
+
 export const CRITERION_LABELS: Record<PerformanceCriterion, string> = {
-  escape: "Évasion individuelle", team: "Évasion des coéquipiers", objectives: "Objectifs",
-  altruism: "Altruisme", chase: "Poursuite", survival: "Survie",
+  emblems: "Emblèmes", escape: "Évasion individuelle", team: "Évasion des coéquipiers",
 };
-export const EMBLEM_NAMES = { objectives: "Lightbringer", altruism: "Benevolent", chase: "Evader", survival: "Unbroken" } as const;
+export const EMBLEM_LABELS: Record<SurvivorEmblem, string> = {
+  Lightbringer: "Porteur de lumière (objectifs)", Benevolent: "Bienveillant (altruisme)", Evader: "Évasif (poursuite)", Unbroken: "Inébranlable (survie)",
+};
+/** Emblems that measure actions (at least two are required to evaluate a match). */
+const ACTION_EMBLEMS: readonly SurvivorEmblem[] = ["Lightbringer", "Benevolent", "Evader"];
 
-// These expression trees are evaluated here and rendered into PostgreSQL by build-survivor-mmr.mjs.
-type Expression = number | string | { op: "+" | "-" | "*" | "/" | "pow"; args: Expression[] };
-const expr = (op: Exclude<Expression, string | number>["op"], ...args: Expression[]): Expression => ({ op, args });
-export const MMR_FORMULAS = {
-  score: expr("+", 50, expr("*", "coverage", expr("-", expr("/", expr("*", 100, "weighted_points"), "available_weight"), 50))),
-  bloodpoints: expr("+", expr("*", expr("-", 1, "bp_influence"), "score"), expr("*", expr("*", 100, "bp_influence"), "bp")),
-  expected: expr("/", 1, expr("+", 1, expr("pow", 10, expr("/", expr("-", "reference_rating", "rating"), "performance_scale")))),
-  delta: expr("*", "k", expr("-", expr("/", "final_score", 100), "expected")),
-} satisfies Record<string, Expression>;
-export function evaluateMmrFormula(expression: Expression, values: Record<string, number>): number {
-  if (typeof expression === "number") return expression;
-  if (typeof expression === "string") return values[expression]!;
-  const [a, b] = expression.args.map(arg => evaluateMmrFormula(arg, values)) as [number, number];
-  switch (expression.op) {
-    case "+": return a + b; case "-": return a - b; case "*": return a * b;
-    case "/": return a / b; case "pow": return Math.pow(a, b);
-  }
-}
-export function mmrFormulaSql(expression: Expression): string {
-  if (typeof expression !== "object") return String(expression);
-  const args = expression.args.map(mmrFormulaSql);
-  return expression.op === "pow" ? `power(${args.join(", ")})` : `(${args.join(` ${expression.op} `)})`;
-}
-
-export interface SurvivorPerformance {
-  version: string;
-  reliability: "complete" | "degraded" | "insufficient";
-  coverage: number;
-  values: Record<PerformanceCriterion, number | null>;
-  contributions: Record<PerformanceCriterion, number | null>;
-  score: number | null;
-  finalScore: number | null;
-  bloodpointContribution: number | null;
-  expected: number;
-  expectationSource: "internal-reference";
-  streakBefore: number;
-  streakMultiplier: number;
-  rawDelta: number;
-  anomalies: string[];
-}
+export type SurvivorPerformance = PerformanceEvaluation<PerformanceCriterion, SurvivorEmblem>;
 export interface SurvivorMmrResult { delta: number; reason: string; performance: SurvivorPerformance }
 
 export function survivorEscape(label: string | null | undefined): number | null {
@@ -65,17 +48,9 @@ export function survivorEscape(label: string | null | undefined): number | null 
   return null;
 }
 
-export function survivorEmblem(match: Pick<MatchHistoryEntry, "emblemIconUrls" | "emblemIconLabels">, name: string): number | null {
-  const levels: number[] = [];
-  for (const url of match.emblemIconUrls ?? []) {
-    const found = new RegExp(`(?:^|/)Emblem_Survivor_${name}_([0-4])\\.png(?:[?#].*)?$`, "i").exec(url);
-    if (found) levels.push(Number(found[1]) / 4);
-  }
-  for (const label of match.emblemIconLabels ?? []) {
-    const found = new RegExp(`^${name}\\s*-\\s*(None|No Emblem|Bronze|Silver|Gold|Iridescent)$`, "i").exec(label ?? "");
-    if (found) levels.push(({ none: 0, "no emblem": 0, bronze: 0.25, silver: 0.5, gold: 0.75, iridescent: 1 } as Record<string, number>)[found[1]!.toLowerCase()]!);
-  }
-  return levels.length && levels.every(level => level === levels[0]) ? levels[0]! : null;
+/** Survivor emblem quality: 0 (None) to 4 (Iridescent), or null. */
+export function survivorEmblem(match: Pick<MatchHistoryEntry, "emblemIconUrls" | "emblemIconLabels">, name: SurvivorEmblem): number | null {
+  return emblemLevel(match, "Survivor", name);
 }
 
 export function calculateSurvivorMmr(match: MatchHistoryEntry, rating: number, streakBefore = 0,
@@ -88,41 +63,17 @@ export function calculateSurvivorMmr(match: MatchHistoryEntry, rating: number, s
   const team = peers.length === expectedPeers && outcomes.every(o => o !== null)
     ? outcomes.reduce<number>((total, outcome) => total + outcome!, 0) / expectedPeers : null;
   if (team === null) anomalies.push("Résultats collectifs incomplets ou composition inattendue");
-  const values = { escape: survivorEscape(match.resultLabel), team,
-    objectives: survivorEmblem(match, EMBLEM_NAMES.objectives), altruism: survivorEmblem(match, EMBLEM_NAMES.altruism),
-    chase: survivorEmblem(match, EMBLEM_NAMES.chase), survival: survivorEmblem(match, EMBLEM_NAMES.survival) };
-  const criteria = Object.keys(config.weights) as PerformanceCriterion[];
-  const totalWeight = criteria.reduce((sum, key) => sum + config.weights[key], 0);
-  const availableWeight = criteria.reduce((sum, key) => sum + (values[key] === null ? 0 : config.weights[key]), 0);
-  const coverage = availableWeight / totalWeight;
-  const actionCount = [values.objectives, values.altruism, values.chase].filter(value => value !== null).length;
+  const levels = Object.fromEntries((Object.keys(config.emblems) as SurvivorEmblem[]).map(name => [name, survivorEmblem(match, name)])) as Record<SurvivorEmblem, number | null>;
+  const actionCount = ACTION_EMBLEMS.filter(name => levels[name] !== null).length;
   const canceled = /cancelled|canceled|annul/i.test(match.resultLabel ?? "");
-  const reliable = coverage >= config.minimumCoverage && actionCount >= config.minimumActionEmblems && !canceled;
-  if (!reliable) anomalies.push(canceled ? "Partie annulée" : "Données insuffisantes : calcul suspendu");
-  if (coverage < 1) anomalies.push("Critères manquants : pondérations redistribuées et score ramené vers 50 selon la couverture");
-  let weightedPoints = 0;
-  const contributions = Object.fromEntries(criteria.map(key => {
-    const points = values[key] === null ? null : config.weights[key] * values[key]!;
-    weightedPoints += points ?? 0;
-    return [key, points === null ? null : 100 * points / availableWeight];
-  })) as SurvivorPerformance["contributions"];
-  const score = reliable ? evaluateMmrFormula(MMR_FORMULAS.score, { weighted_points: weightedPoints, available_weight: availableWeight, coverage }) : null;
-  // leaderboardScore is a scoreboard value, not the total account reward. Values above the base cap are ambiguous.
-  const validBp = typeof match.score === "number" && Number.isFinite(match.score) && match.score >= 0 && match.score <= config.bloodpointCap;
-  if (!validBp) anomalies.push("Bloodpoints absents, invalides ou au-dessus du plafond brut : ignorés");
-  const bp = validBp ? Math.min(1, Math.max(0, match.score! / config.bloodpointCap)) : null;
-  const finalScore = score === null ? null : bp === null ? score : evaluateMmrFormula(MMR_FORMULAS.bloodpoints, { score, bp, bp_influence: config.bloodpointInfluence });
-  const expected = expectedSurvivorPerformance(rating, config);
-  const rawDelta = finalScore === null ? 0 : evaluateMmrFormula(MMR_FORMULAS.delta, { k: config.k, final_score: finalScore, expected });
-  const rounded = Math.sign(rawDelta) * Math.floor(Math.abs(rawDelta) + 0.5);
-  const after = Math.min(config.maximumRating, Math.max(config.minimumRating, rating + Math.min(config.maximumDelta, Math.max(-config.maximumDelta, rounded))));
-  const delta = after - rating;
-  return { delta, reason: finalScore === null ? "Données insuffisantes : MMR inchangé" : `Performance ${finalScore.toFixed(1)}/100 · seuil ${(expected * 100).toFixed(1)}/100`,
-    performance: { version: config.version, reliability: !reliable ? "insufficient" : coverage === 1 ? "complete" : "degraded",
-      coverage, values, contributions, score, finalScore, bloodpointContribution: bp === null ? null : 100 * config.bloodpointInfluence * bp,
-      expected, expectationSource: "internal-reference", streakBefore, streakMultiplier: 1, rawDelta, anomalies } };
+  const { delta, performance } = evaluatePerformance({
+    config, values: { escape: survivorEscape(match.resultLabel), team }, levels, rating, streakBefore,
+    reliableExtra: actionCount >= config.minimumActionEmblems && !canceled, anomalies,
+    insufficientReason: canceled ? "Partie annulée" : "Données insuffisantes : calcul suspendu",
+  });
+  return { delta, reason: performance.finalScore === null ? "Données insuffisantes : MMR inchangé" : `Performance ${performance.finalScore.toFixed(1)}/100 · seuil ${(performance.expected * 100).toFixed(1)}/100`, performance };
 }
 
 export function expectedSurvivorPerformance(rating: number, config: SurvivorMmrConfig = SURVIVOR_MMR_CONFIG): number {
-  return evaluateMmrFormula(MMR_FORMULAS.expected, { rating, reference_rating: config.referenceRating, performance_scale: config.performanceScale });
+  return expectedPerformance(rating, config);
 }

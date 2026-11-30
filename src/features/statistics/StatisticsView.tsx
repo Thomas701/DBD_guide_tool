@@ -17,7 +17,7 @@ import {
   type StatisticsStatus,
 } from "../../services/statistics.js";
 import { calculateMmrHistory, INITIAL_MMR, isMvpMatch, type MmrEvent, type MmrMode } from "../../services/statistics-mmr.js";
-import { SurvivorMmrDetails, SurvivorMmrExplanation } from "./SurvivorMmrDetails.js";
+import { KillerMmrExplanation, SurvivorMmrDetails, SurvivorMmrExplanation } from "./SurvivorMmrDetails.js";
 import { SURVIVOR_MMR_CONFIG } from "../../services/survivor-mmr.js";
 import { MmrRankBadge } from "../../components/MmrRankBadge.js";
 import { StatisticsOverview } from "./StatisticsOverview.js";
@@ -618,7 +618,7 @@ function MmrPanel({
   const series = events.filter(event => event.mode === mode && (!selectedKiller || event.killerName?.toLowerCase() === selectedKiller.toLowerCase()));
   const points = buildMmrChartPoints(series, range);
   const currentMmr = series.at(-1)?.after ?? (mode.endsWith("survivor") ? SURVIVOR_MMR_CONFIG.initialRating : INITIAL_MMR);
-  const ratedMatches = series.filter(event => mode.endsWith("killer") || event.performance?.finalScore !== null && event.performance?.finalScore !== undefined).length;
+  const ratedMatches = series.filter(event => event.performance?.finalScore !== null && event.performance?.finalScore !== undefined).length;
 
   return <section className="statistics-mmr-section" aria-label="Évolution du MMR">
     <div className="statistics-mmr-toolbar">
@@ -658,7 +658,7 @@ function MmrPanel({
         <small>{selectedKiller || mmrModeLabel(mode)} · départ {series[0]?.before ?? INITIAL_MMR}</small>
       </div>
     </div>
-    {mode.endsWith("survivor") && <SurvivorMmrExplanation />}
+    {mode.endsWith("survivor") ? <SurvivorMmrExplanation /> : <KillerMmrExplanation />}
     {onSetRating && mode.endsWith("killer") && series.length > 0 && <MmrAdjustmentForm key={`${mode}:${selectedKiller}`} currentMmr={currentMmr} onSave={rating => onSetRating(mode, selectedKiller, rating)} />}
     {series.length === 0
       ? <p className="statistics-empty">Aucune partie enregistrée pour {mmrModeLabel(mode).toLowerCase()}.</p>

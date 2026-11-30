@@ -11,7 +11,7 @@ set local role authenticated;
 select set_config('request.jwt.claim.sub','dddddddd-dddd-4ddd-8ddd-dddddddddddd',true);
 do $$ declare p jsonb; begin
   select value into p from jsonb_array_elements(public.player_leaderboard()->'players') where value->>'user_id'=auth.uid()::text;
-  assert (p->>'mmr_streak')::int=23;
+  assert (p->>'mmr_streak')::int=28;
   assert (p->>'win_streak')::int=-2, 'MMR and wins must be independent';
 end $$;
 reset role;
@@ -24,7 +24,7 @@ from generate_series(4,5) n;
 set local role authenticated;
 do $$ declare p jsonb; begin
   select value into p from jsonb_array_elements(public.player_leaderboard()->'players') where value->>'user_id'=auth.uid()::text;
-  assert (p->>'mmr_streak')::int=-12;
+  assert (p->>'mmr_streak')::int=-16;
   assert (p->>'win_streak')::int=2, 'The reversal match starts the new streak';
 end $$;
 reset role;
@@ -41,7 +41,7 @@ update public.player_matches set deleted=true where user_id='dddddddd-dddd-4ddd-
 set local role authenticated;
 do $$ declare p jsonb; begin
   select value into p from jsonb_array_elements(public.player_leaderboard()->'players') where value->>'user_id'=auth.uid()::text;
-  assert (p->>'mmr_streak')::int=-6;
+  assert (p->>'mmr_streak')::int=-8;
   assert (p->>'win_streak')::int=1, 'Deleted games must not affect streaks';
 end $$;
 rollback;

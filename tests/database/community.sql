@@ -53,12 +53,12 @@ do $$ declare result jsonb; begin
   assert (result->'players'->0->>'rank')::int = 51;
   result := public.player_leaderboard('1v4-killer', 'The Trapper');
   assert (result->>'total')::int = 1;
-  assert (result->'players'->0->>'mmr')::int = 609;
+  assert (result->'players'->0->>'mmr')::int = 604, '3 eliminations (disconnect and surrender included): +4 ; 2-2 and incomplete results: 0';
   assert (result->'players'->0->>'wins')::int = 1;
   assert (result->'players'->0->>'losses')::int = 0, 'Draws must not count as losses';
   assert result->'killers' = '["The Nurse", "The Trapper"]'::jsonb;
   result := public.player_leaderboard('1v4-killer', 'The Nurse');
-  assert (result->'players'->0->>'mmr')::int = 591;
+  assert (result->'players'->0->>'mmr')::int = 600, 'A single known survivor result does not evaluate the killer';
   assert (result->'players'->0->>'losses')::int = 1;
   result := public.player_leaderboard('2v8-survivor');
   assert (result->>'total')::int = 1;
@@ -124,7 +124,7 @@ do $$ declare adjustments jsonb; begin
   assert adjustments->'1v4-killer:the trapper'->>'matchId' = 'killer-win', 'Match ID breaks timestamp ties';
   assert public.player_statistics_page(auth.uid())->'mmrAdjustments' = adjustments;
   assert (public.player_leaderboard('1v4-killer', 'The Trapper')->'players'->0->>'mmr')::int = 900;
-  assert (public.player_leaderboard('1v4-killer', 'The Nurse')->'players'->0->>'mmr')::int = 591;
+  assert (public.player_leaderboard('1v4-killer', 'The Nurse')->'players'->0->>'mmr')::int = 600;
   perform public.admin_set_player_mmr(auth.uid(), '1v4-killer', 'The Trapper', 800);
   assert (public.player_leaderboard('1v4-killer', 'The Trapper')->'players'->0->>'mmr')::int = 800;
   assert not has_table_privilege('authenticated', 'public.player_statistics', 'UPDATE');
@@ -138,7 +138,7 @@ insert into public.app_administrators(user_id, role) values ('bbbbbbbb-bbbb-4bbb
 set local role authenticated;
 select set_config('request.jwt.claim.sub', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', true);
 do $$ begin
-  assert (public.player_leaderboard('1v4-killer', 'The Trapper')->'players'->0->>'mmr')::int = 809;
+  assert (public.player_leaderboard('1v4-killer', 'The Trapper')->'players'->0->>'mmr')::int = 801, 'A 3K at 800 MMR is just above the personal threshold: +1';
   begin
     perform public.admin_set_player_mmr('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', '1v4-killer', 'The Trapper', 0);
     raise exception 'Consultants must not set MMR';

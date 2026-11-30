@@ -32,8 +32,8 @@ try {
     await page.getByRole("button", { name: "Détail MMR", exact: true }).first().click();
     const dialog = page.getByRole("dialog", { name: "Détail du calcul MMR" });
     await dialog.waitFor({ state: "visible" });
-    assert.match(await dialog.innerText(), /23.75|76.25/);
-    assert.ok(await dialog.getByText(/Altruisme \(20 %\)/).count());
+    assert.match(await dialog.innerText(), /20\.00|80\.00/);
+    assert.ok(await dialog.getByText(/Emblèmes \(65 %\)/).count());
     assert.ok(await dialog.evaluate(node => node.scrollWidth <= node.clientWidth + 1), "Calculation dialog overflows");
     await page.screenshot({ path: `.tmp-survivor-mmr-${width}.png` });
     await page.keyboard.press("Escape");
@@ -43,7 +43,8 @@ try {
   assert.equal(await page.locator(".statistics-mmr-current > strong").innerText(), String(expected.at(-1).after));
   assert.equal(await page.locator(".statistics-mmr-current .mmr-rank-badge.provisional").count(), 1);
   await page.locator(".survivor-mmr-explanation summary").click();
-  assert.match(await page.locator(".survivor-mmr-explanation").innerText(), /25 %/);
+  assert.match(await page.locator(".survivor-mmr-explanation").innerText(), /65 %/);
+  assert.match(await page.locator(".survivor-mmr-explanation").innerText(), /Irisé \+4/);
   assert.match(await page.locator(".survivor-mmr-explanation").innerText(), /1200/);
   await page.getByLabel("Mode de jeu", { exact: true }).selectOption("2v8-survivor");
   assert.equal(await page.locator(".statistics-mmr-current .rank-unrated").count(), 1);
