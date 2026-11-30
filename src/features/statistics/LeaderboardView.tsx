@@ -5,7 +5,7 @@ import type { CommunityPlayer } from "../../services/community.js";
 import { cachedLeaderboard, LEADERBOARD_MODES as MODES, loadLeaderboard, readLeaderboardFilters, saveLeaderboardFilters, type LeaderboardResult } from "../../services/leaderboard.js";
 import { PlayerStatisticsButton } from "../../components/PlayerStatisticsButton.js";
 import { CommunityPagination } from "../account/AdministrationView.js";
-import { SurvivorMmrExplanation } from "./SurvivorMmrDetails.js";
+import { MmrHelp } from "./SurvivorMmrDetails.js";
 import { MmrRankBadge, MmrRankLegend } from "../../components/MmrRankBadge.js";
 
 export function LeaderboardView({ onInspect, descriptionOverrides = {}, perkNames = {} }: { onInspect?: ((player: CommunityPlayer) => void) | undefined; descriptionOverrides?: Record<string, string>; perkNames?: Record<string, string> }) {
@@ -27,23 +27,23 @@ export function LeaderboardView({ onInspect, descriptionOverrides = {}, perkName
   }, [mode, killer, page]);
   return <main className="community-page" aria-label="Classement">
     {selectedPerk && <LeaderboardPerk icon={selectedPerk} descriptionOverrides={descriptionOverrides} perkNames={perkNames} onClose={() => setSelectedPerk(null)} />}
-    <div className="community-filters"><label><span>Mode de jeu</span><select aria-label="Mode de jeu" value={mode} onChange={event => setFilters({ ...filters, mode: event.target.value, page: 0 })}>{MODES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+    <div className="community-filters leaderboard-controls"><label><span>Mode de jeu</span><select aria-label="Mode de jeu" value={mode} onChange={event => setFilters({ ...filters, mode: event.target.value, page: 0 })}>{MODES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
       {killerMode && <label className={!killer ? "community-killer-required" : ""}><span>Tueur</span><select aria-label="Tueur" value={killer} onChange={event => setFilters({ ...filters, killer: event.target.value, page: 0 })}><option value="">Choisir un tueur…</option>{[...new Set([...data.killers, ...(killer ? [killer] : [])])].map(name => <option key={name}>{name}</option>)}</select></label>}
+      <MmrRankLegend />
     </div>
-    {killerMode ? <p className="community-note">Le MMR commence à 600 pour chaque mode et chaque tueur. Trois éliminations ou plus donnent +9 MMR, deux ne changent rien, zéro ou une donnent −9. Seules les parties archivées de cette sélection comptent.</p> : <><p className="community-note">Le MMR survivant valorise les emblèmes, l’altruisme, les évasions collectives et individuelles, avec une influence limitée des Bloodpoints. Les victoires et défaites comptent séparément les évasions et les morts. Les parties insuffisamment renseignées ne changent pas le MMR.</p><SurvivorMmrExplanation /></>}
+    {killerMode ? <p className="community-note">Le MMR commence à 600 pour chaque mode et chaque tueur. Trois éliminations ou plus donnent +9 MMR, deux ne changent rien, zéro ou une donnent −9. Seules les parties archivées de cette sélection comptent.</p> : <><p className="community-note">Le MMR survivant valorise les emblèmes, l’altruisme, les évasions collectives et individuelles, avec une influence limitée des Bloodpoints. Les victoires et défaites comptent séparément les évasions et les morts. Les parties insuffisamment renseignées ne changent pas le MMR.</p></>}
     {error && <p role="alert">{error}</p>}{loading ? <p role="status">Chargement du classement…</p> : <>
       {killerMode && !killer ? <p>Choisissez un tueur pour afficher son classement.</p> : <>
         <p className="community-note">Les séries concernent les dernières parties de cette sélection. Une inversion démarre une nouvelle série à la dernière partie ; un MMR inchangé ou un match nul ou indéterminé remet la série correspondante à zéro.</p>
-        <MmrRankLegend />
-        <div className="community-table-scroll"><table><thead><tr><th>Position</th><th>Pseudo</th><th>Build le plus joué</th><th>MMR estimé</th><th>Rang</th><th>MMR Streak</th><th>Win Streak</th><th>Victoires</th><th>Défaites</th><th>Statistiques</th></tr></thead>
-          <tbody>{data.players.map(player => <tr key={player.user_id}><td>{player.rated_matches > 0 ? player.rank : "—"}</td><th scope="row"><div className="leaderboard-identity">
+        <div className="community-table-scroll"><table><thead><tr><th>Position</th><th>Rang</th><th>Pseudo</th><th>Build le plus joué</th><th><span className="mmr-column-heading">MMR <MmrHelp killerMode={killerMode} /></span></th><th>MMR Streak</th><th>Win Streak</th><th>Victoires</th><th>Défaites</th><th>Statistiques</th></tr></thead>
+          <tbody>{data.players.map(player => <tr key={player.user_id}><td>{player.rated_matches > 0 ? player.rank : "—"}</td><td className="leaderboard-rank"><MmrRankBadge rating={player.mmr} ratedMatches={player.rated_matches} iconOnly /></td><th scope="row"><div className="leaderboard-identity">
             {player.favorite_character && <img className="leaderboard-portrait" src={statisticsCharacterPortrait(player.favorite_character.name, player.favorite_character.image) ?? undefined} alt={player.favorite_character.name} title={player.favorite_character.name} loading="lazy" />}
             <span className="leaderboard-nickname" title={player.nickname}>{player.nickname}</span>
           </div></th><td><div className="leaderboard-build">{player.favorite_build?.length === 4 ? player.favorite_build.map(icon => {
             const perk = perkFor(icon.label ?? "", icon.url);
             const name = (perk && (perkNames[perk.id] ?? perk.name.fr ?? perk.name.en)) || icon.label || "Perk inconnue";
             return <button type="button" key={icon.url} title={name} aria-label={`Description de ${name}`} onClick={() => setSelectedPerk(icon)}><img src={statisticsImage(icon.url, icon.label ?? "") ?? undefined} alt="" loading="lazy" /><span className="leaderboard-perk-tooltip" role="tooltip">{name}</span></button>;
-          }) : <span className="leaderboard-no-build">Aucun build complet</span>}</div></td><td>{player.mmr}</td><td><MmrRankBadge rating={player.mmr} ratedMatches={player.rated_matches} /></td><td><Streak value={player.mmr_streak} mmr /></td><td><Streak value={player.win_streak} /></td><td>{player.wins}</td><td>{player.losses}</td><td><PlayerStatisticsButton player={player} onInspect={onInspect} /></td></tr>)}</tbody></table></div>
+          }) : <span className="leaderboard-no-build">Aucun build complet</span>}</div></td><td>{player.mmr}</td><td><Streak value={player.mmr_streak} mmr /></td><td><Streak value={player.win_streak} /></td><td>{player.wins}</td><td>{player.losses}</td><td><PlayerStatisticsButton player={player} onInspect={onInspect} /></td></tr>)}</tbody></table></div>
         {!data.players.length && <p>Aucune partie classée dans cette sélection.</p>}
         <CommunityPagination page={page} total={data.total} onChange={page => setFilters({ ...filters, page })} />
       </>}

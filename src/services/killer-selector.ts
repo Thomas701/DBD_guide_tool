@@ -6,7 +6,7 @@ import {
 import type { Locale } from "../domain/localized.js";
 import { normalizeWords } from "../import/normalize.js";
 
-export type KillerSortKey = "name" | "tier" | "difficulty" | "speed" | "terrorRadius";
+export type KillerSortKey = "name" | "tier" | "difficulty" | "speed" | "terrorRadius" | "popularity";
 export type SortDirection = "asc" | "desc";
 
 export interface KillerListOptions {
@@ -27,7 +27,8 @@ const searchAliases: Record<string, string> = { "good-guy": "chucky", slasher: "
 
 export function selectKillers(
   killers: readonly Killer[],
-  options: Readonly<KillerListOptions>
+  options: Readonly<KillerListOptions>,
+  popularity: Readonly<Record<string, number>> = {}
 ): Killer[] {
   const terms = normalizeWords(options.query).split(" ").filter(Boolean);
   const collator = new Intl.Collator(options.locale, { sensitivity: "base", numeric: true });
@@ -40,6 +41,9 @@ export function selectKillers(
   return result.sort((left, right) => {
     let comparison = 0;
     switch (options.sortBy) {
+      case "popularity":
+        comparison = (popularity[left.id] ?? 0) - (popularity[right.id] ?? 0);
+        break;
       case "tier":
         comparison = KILLER_TIERS.indexOf(left.tier) - KILLER_TIERS.indexOf(right.tier);
         break;

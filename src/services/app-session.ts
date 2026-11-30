@@ -18,6 +18,7 @@ export interface BuildSession {
 }
 
 export interface AppSession extends BuildSession {
+  dismissedPlayedBuilds: string[];
   activeView: AppView;
   side: PerkSide;
   soundEnabled: boolean;
@@ -29,6 +30,7 @@ export interface AppSession extends BuildSession {
 }
 
 export const DEFAULT_APP_SESSION: AppSession = {
+  dismissedPlayedBuilds: [],
   activeView: "build",
   side: "killer",
   soundEnabled: true,
@@ -61,6 +63,7 @@ export function readAppSession(raw: string | null, knownKillerIds: ReadonlySet<s
     };
     return {
       ...current,
+      dismissedPlayedBuilds: Array.isArray(value.dismissedPlayedBuilds) ? value.dismissedPlayedBuilds.filter((key): key is string => typeof key === "string") : [],
       activeView: value.activeView === "killers" || value.activeView === "perks" || value.activeView === "constants" || value.activeView === "tiers" || value.activeView === "blindtest" || value.activeView === "statistics" || value.activeView === "administration" || value.activeView === "leaderboard" ? value.activeView : "build",
       side,
       soundEnabled: typeof value.soundEnabled === "boolean" ? value.soundEnabled : DEFAULT_APP_SESSION.soundEnabled,

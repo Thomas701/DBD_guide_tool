@@ -2510,18 +2510,26 @@ button:disabled {
 }
 
 .role-toggle {
-  display: grid;
-  width: 32px;
-  height: 32px;
-  place-items: center;
+  display: flex;
+  width: auto;
+  min-height: 44px;
+  padding: 4px;
+  gap: 5px;
+  align-items: center;
   border: 1px solid #3b4147;
-  border-radius: 50%;
+  border-radius: 10px;
   color: #d6d4d0;
   background: #151a1e;
 }
 
 .role-toggle:hover { border-color: var(--accent-bright); color: var(--accent-bright); }
 .role-toggle svg { width: 17px; height: 17px; }
+.role-choice { display: inline-flex; align-items: center; gap: 6px; padding: 6px 8px; border-radius: 6px; font-size: .875rem; opacity: .6; }
+.role-choice.selected { color: #fff; background: #71352f; opacity: 1; box-shadow: inset 0 0 0 1px #d47164; }
+.role-choice.selected:last-child { background: #1c545d; box-shadow: inset 0 0 0 1px #62c3ce; }
+.role-toggle:hover .role-choice { opacity: 1; }
+.role-toggle:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.role-switch-hint { font-size: 1.2rem; color: #dce6ed; }
 
 .killer-grid[data-survivor="true"] .stat-row,
 .killer-grid[data-survivor="true"] .meta-row { display: none; }
@@ -4057,3 +4065,54 @@ button:disabled {
 .rank-unrated .mmr-rank-icon { filter: none; opacity: .7; }
 .mmr-rank-legend { margin: 12px 0; padding: 12px 16px; border: 1px solid #384249; border-radius: 8px; background: #11191e; color: #cbd5dc; font-size: .84rem; line-height: 1.5; }.mmr-rank-legend summary { cursor: pointer; color: #edf2f5; }
 .mmr-rank-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin: 16px 0; }.mmr-rank-grid > div { display: grid; justify-items: start; gap: 8px; padding: 12px; border: 1px solid #344149; border-radius: 8px; background: #0c1216; }.mmr-rank-grid > div > span:last-child { color: #a9b8c3; font-size: .78rem; }
+
+.assistant-copy-guide ol { margin: 10px 0; padding-left: 22px; }
+.assistant-copy-guide li { margin: 8px 0; }
+.assistant-copy-guide strong { color: #e4edf0; }
+.chat-input.native-copy > button { width: auto; min-width: 110px; padding: 8px 12px; font-size: .875rem; }
+.played-builds > p, .catalog-popularity-note { color: #aab9c2; font-size: .875rem; line-height: 1.5; }
+.played-builds ul { list-style: none; padding: 0; margin: 12px 0; display: grid; gap: 12px; }
+.played-builds li { border: 1px solid #344149; border-radius: 8px; padding: 12px; background: #11191e; }
+.played-builds li > strong { display: block; font-size: .9rem; line-height: 1.4; }
+.played-build-perks { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 8px 0; }
+.played-build-perks img { width: 100%; aspect-ratio: 1; object-fit: contain; background: #241c30; border-radius: 6px; }
+.played-build-actions { display: flex; justify-content: space-between; gap: 8px; }
+.played-build-actions > button { min-height: 36px; }
+.survivor-card-stats { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 10px; }
+.survivor-card-stats > span { display: grid; gap: 4px; }
+.survivor-card-stats b { font-size: .9rem; color: #e3edf2; }
+.survivor-card-stats small { font-size: .875rem; color: #aab9c2; }
+.leaderboard-controls { align-items: center; flex-wrap: wrap; }
+.leaderboard-controls .mmr-rank-legend { flex: 1 1 650px; margin: 0; padding: 0; border: 0; background: transparent; }
+.leaderboard-controls .mmr-rank-grid { display: flex; flex-wrap: wrap; gap: 12px 20px; margin: 0; }
+.leaderboard-controls .mmr-rank-grid > div { display: flex; align-items: center; gap: 8px; padding: 0; border: 0; background: transparent; }
+.leaderboard-controls .mmr-rank-badge { min-width: 0; }
+.leaderboard-controls .mmr-rank-icon { width: 52px; height: 52px; flex-basis: 52px; }
+.leaderboard-controls .mmr-rank-copy strong, .leaderboard-controls .mmr-rank-grid > div > span:last-child { font-size: 1rem; }
+.leaderboard-rank .mmr-rank-badge { min-width: 0; }
+.mmr-column-heading { display: inline-flex; align-items: center; gap: 8px; }
+.mmr-help-button { display: inline-grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 1px solid #8aa5b3; border-radius: 50%; background: #1b2d37; color: #e6f4fb; font-weight: 700; cursor: pointer; }
+.survivor-mmr-details { padding: 24px; border-color: #51626e; border-radius: 16px; box-shadow: 0 24px 90px #0009; font-size: 1rem; }
+.mmr-dialog-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
+.mmr-dialog-header h2 { margin: 0; font-size: 1.5rem; }
+.mmr-dialog-header small { color: #9fb9c9; font-size: .875rem; letter-spacing: .08em; }
+.mmr-dialog-header button { flex-shrink: 0; min-width: 40px; min-height: 40px; }
+.mmr-reliability { width: fit-content; padding: 5px 10px; border-radius: 6px; background: #203940; color: #b7e5de; }
+.mmr-reliability.degraded, .mmr-reliability.insufficient { background: #403421; color: #f3d09a; }
+.mmr-result-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 20px 0 28px; }
+.mmr-result-grid > div { display: grid; gap: 8px; padding: 14px; background: #0c1217; border: 1px solid #34434e; border-radius: 10px; }
+.mmr-result-grid span { font-size: .875rem; color: #a7bdca; }
+.mmr-result-grid strong { font-size: 1.4rem; overflow-wrap: anywhere; }
+.mmr-result-grid .positive { color: #7be0b2; }.mmr-result-grid .negative { color: #ff9393; }
+.survivor-mmr-details .mmr-contributions { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.mmr-contributions > div { padding: 12px; border: 1px solid #34434e; border-radius: 8px; }
+.mmr-contributions dt { font-size: .875rem; color: #adbfcb; }.mmr-contributions dd { margin-top: 6px; }
+.mmr-contributions progress { width: 100%; height: 6px; accent-color: #69c7bc; }
+.survivor-mmr-details > p { color: #bdcbd3; }
+.mmr-help-dialog .survivor-mmr-explanation { font-size: 1rem; border: 0; padding: 0; }
+@media (max-width: 600px) {
+  .survivor-mmr-details { padding: 16px; }
+  .survivor-mmr-details .mmr-contributions { grid-template-columns: 1fr; }
+  .mmr-result-grid { gap: 8px; }.mmr-result-grid > div { padding: 10px; }
+  .mmr-result-grid strong { font-size: 1.15rem; }
+}

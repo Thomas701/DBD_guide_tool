@@ -1,7 +1,7 @@
 import type { CSSProperties } from "react";
 import { MMR_PLACEMENT_MATCHES, MMR_RANKS, mmrRankForRating, mmrRankRange } from "../services/mmr-ranks.js";
 
-export function MmrRankBadge({ rating, ratedMatches = 0 }: { rating: number; ratedMatches?: number | undefined }) {
+export function MmrRankBadge({ rating, ratedMatches = 0, iconOnly = false }: { rating: number; ratedMatches?: number | undefined; iconOnly?: boolean }) {
   const rank = ratedMatches > 0 ? mmrRankForRating(rating) : null;
   const provisional = rank && ratedMatches < MMR_PLACEMENT_MATCHES;
   const title = rank ? `${rank.name} · ${mmrRankRange(rank)} MMR${provisional ? ` · provisoire : ${ratedMatches}/${MMR_PLACEMENT_MATCHES} parties évaluées` : ` · ${ratedMatches} parties évaluées`}` : "Non évalué : aucune partie exploitable";
@@ -15,14 +15,12 @@ export function MmrRankBadge({ rating, ratedMatches = 0 }: { rating: number; rat
       : rank?.id === "demon" ? <><path d="M21 22C9 24 4 10 7 3c5 10 11 5 17 13M43 22C55 24 60 10 57 3c-5 10-11 5-17 13" fill="currentColor" fillOpacity=".55" /><path d="m32 7 17 13 5 20-12 11-10 11-10-11L10 40l5-20Z" fill="currentColor" fillOpacity=".18" /><path d="m17 28 13 5-7 7-6-3ZM47 28l-13 5 7 7 6-3Z" fill="currentColor" /><path d="m32 36-5 9h10ZM24 47l8 7 8-7M28 49v6m8-6v6M32 8v12" strokeWidth="3" /></>
       : <><path d="m32 5 22 12-4 27-18 15-18-15-4-27Z" strokeDasharray="4 4" /><path d="M25 25a7 7 0 0 1 14 0c0 6-7 6-7 12M32 43v2" strokeWidth="3" /></>}
     </svg>
-    <span className="mmr-rank-copy"><strong>{rank?.name ?? "Non évalué"}</strong>{provisional && <small>Provisoire</small>}</span>
+    {!iconOnly && <span className="mmr-rank-copy"><strong>{rank?.name ?? "Non évalué"}</strong>{provisional && <small>Provisoire</small>}</span>}
   </span>;
 }
 
 export function MmrRankLegend() {
-  return <details className="mmr-rank-legend"><summary>Rangs et intervalles de MMR</summary>
-    <p>Les seuils sont fixes et indépendants du meilleur ou du pire joueur du site. Chaque mode possède son classement. Un rang reste provisoire jusqu’à {MMR_PLACEMENT_MATCHES} parties évaluées ; sans partie exploitable, le joueur est non évalué.</p>
+  return <section className="mmr-rank-legend" aria-label="Rangs et intervalles de MMR">
     <div className="mmr-rank-grid">{MMR_RANKS.map(rank => <div key={rank.id}><MmrRankBadge rating={rank.minimum} ratedMatches={MMR_PLACEMENT_MATCHES} /><span>{mmrRankRange(rank)} MMR</span></div>)}</div>
-    <p>Ces rangs sont propres au site et distincts des grades officiels de Dead by Daylight.</p>
-  </details>;
+  </section>;
 }

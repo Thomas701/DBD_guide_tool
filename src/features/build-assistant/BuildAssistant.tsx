@@ -167,7 +167,7 @@ export function BuildAssistant({ currentBuild, allKillers, allSurvivors, allPerk
       if (providerId === "clipboard") {
         if (!navigator.clipboard?.writeText) throw new Error("Le presse-papiers n’est pas disponible dans ce navigateur.");
         await navigator.clipboard.writeText(fullPrompt);
-        setCopyStatus(`Prompt complet et question copiés (${fullPrompt.length.toLocaleString("fr-FR")} caractères). Collez-les dans votre GPT externe.`);
+        setCopyStatus(`Contexte et question copiés (${fullPrompt.length.toLocaleString("fr-FR")} caractères). Ouvrez ChatGPT, Claude ou Gemini, collez le texte dans une conversation, puis envoyez-le.`);
       } else {
         const response = await createAssistantProvider(providerId, serverUrl).send({
           message: question, prompt: fullPrompt, history: previousMessages,
@@ -228,7 +228,7 @@ export function BuildAssistant({ currentBuild, allKillers, allSurvivors, allPerk
     <div className="assistant-provider-tabs" role="group" aria-label="Mode de l’assistant">
       {ASSISTANT_PROVIDER_IDS.filter(id => !isHostedApp || id === "clipboard").map((id) => <button key={id} type="button" aria-pressed={providerId === id} onClick={() => selectProvider(id)} disabled={isSending || isConnecting}>{PROVIDER_LABELS[id]}</button>)}
     </div>
-    {providerId === "clipboard" ? <p className="assistant-mode-description">Écrivez votre question puis cliquez sur Copier. Le prompt complet reprend le catalogue, les descriptions affichées, les constantes, les tier lists et vos builds.</p> : <>
+    {providerId === "clipboard" ? <div className="assistant-mode-description assistant-copy-guide"><strong>Préparez votre question pour une IA externe</strong><ol><li>Écrivez votre question puis cliquez sur « Copier pour une IA ».</li><li>Ouvrez ChatGPT, Claude ou Gemini et collez le texte dans une conversation.</li><li>Envoyez-le pour obtenir une analyse ou des conseils adaptés à votre build.</li></ol><p>La copie ajoute automatiquement votre build, vos builds enregistrés, le catalogue de perks, leurs descriptions, les constantes et les tier lists. L’IA dispose ainsi du contexte du site sans que vous ayez à tout décrire. La réponse se consulte dans l’IA choisie ; ses conseils sont à appliquer ici manuellement.</p></div> : <>
       {((providerId === "openai" && showConnection) || !connected) && <div className="assistant-connection" id="assistant-connection">
         {providerId === "openai" && <label>Serveur local<input type="url" value={serverUrl} onChange={(event) => setServerUrl(event.target.value)} disabled={isSending || isConnecting} /></label>}
         {providerId === "codex" ? <>
@@ -270,9 +270,9 @@ export function BuildAssistant({ currentBuild, allKillers, allSurvivors, allPerk
     {providerId !== "clipboard" && <div className="assistant-suggestions" aria-label="Questions suggérées">{SUGGESTIONS.map((suggestion) => <button key={suggestion} type="button" onClick={() => void send(suggestion)} disabled={!ready || isSending || isConnecting}>{suggestion}</button>)}</div>}
     <form className={`chat-input ${providerId === "clipboard" ? "native-copy" : ""}`} onSubmit={submit}>
       <label className="sr-only" htmlFor="build-assistant-input">Question ou demande de modification</label>
-      <textarea ref={inputRef} id="build-assistant-input" rows={2} value={draft} onChange={(event) => setDraft(event.target.value)} placeholder={providerId === "clipboard" ? "Votre question pour le GPT externe…" : "Une question, une description à modifier, un build à créer…"} disabled={isSending}
+      <textarea ref={inputRef} id="build-assistant-input" rows={2} value={draft} onChange={(event) => setDraft(event.target.value)} placeholder={providerId === "clipboard" ? "Votre question pour ChatGPT, Claude ou Gemini…" : "Une question, une description à modifier, un build à créer…"} disabled={isSending}
         onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void send(draft); } }} />
-      <button type="submit" aria-label={providerId === "clipboard" ? "Copier le prompt complet" : "Envoyer"} disabled={!draft.trim() || !ready || isSending || isConnecting}>{providerId === "clipboard" ? "Copier" : "➤"}</button>
+      <button type="submit" aria-label={providerId === "clipboard" ? "Copier pour une IA" : "Envoyer"} disabled={!draft.trim() || !ready || isSending || isConnecting}>{providerId === "clipboard" ? "Copier pour une IA" : "➤"}</button>
     </form>
   </section>;
 }

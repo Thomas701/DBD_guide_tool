@@ -21,6 +21,9 @@ import { BuildAssistant } from "./features/build-assistant/BuildAssistant.js";
 import { hasMeaningfulDescriptionContent, sanitizeDescriptionHtml } from "./components/rich-description-html.js";
 import { BuildEditor } from "./features/build-editor/BuildEditor.js";
 import { BuildSummary } from "./features/build-summary/BuildSummary.js";
+import { PlayedBuilds } from "./features/saved-builds/PlayedBuilds.js";
+import { findPlayedBuilds, type PlayedBuild } from "./services/played-builds.js";
+import { readStatisticsSnapshot, type MatchHistoryEntry } from "./services/statistics.js";
 import { BlindTestView } from "./features/blind-test/BlindTestView.js";
 import { SelectedKillerCard } from "./features/build-workspace/SelectedKillerCard.js";
 import { KillerSelector } from "./features/killer-selector/KillerSelector.js";
@@ -106,6 +109,8 @@ export default function App({ isAdmin = !isHostedApp, canManageAccounts = !isHos
   const [killerFiltersVisible, setKillerFiltersVisible] = useState(true);
   const [perkFilterDetailsOpen, setPerkFilterDetailsOpen] = useState({ characters: false, categories: false });
   const [savedBuilds, setSavedBuilds] = useState<Build[]>([]);
+  const [matchHistory, setMatchHistory] = useState<MatchHistoryEntry[]>([]);
+  const [dismissedPlayedBuilds, setDismissedPlayedBuilds] = useState(initialSession.dismissedPlayedBuilds);
   const [descriptionRepositoryState] = useState(createDescriptionOverrideRepository);
   const [localDescriptions, setDescriptionOverrides] = useState<Record<string, string>>(descriptionRepositoryState.overrides);
   const [sharedPerks, setSharedPerks] = useState(initialShared);
@@ -149,6 +154,7 @@ export default function App({ isAdmin = !isHostedApp, canManageAccounts = !isHos
   const effectiveKillers = useMemo(() => killers.map(killer => { const tier = tierOverrides.killers[killer.id]; return { ...killer, tier: !tier || tier === "unranked" ? killer.tier : tier }; }), [tierOverrides.killers]);
   const perkTierList = useMemo(() => rankPerks(effectivePerks, tierOverrides.perks), [effectivePerks, tierOverrides.perks]);
   const activeCharacters = side === "survivor" ? survivors : effectiveKillers;
+  const playedBuilds = useMemo(() => findPlayedBuilds(matchHistory, savedBuilds, dismissedPlayedBuilds, side, activeCharacters, catalogPerks), [matchHistory, savedBuilds, dismissedPlayedBuilds, side, activeCharacters, catalogPerks]);
   const selectedKiller = selectedKillerId ? activeCharacters.find((character) => character.id === selectedKillerId) ?? null : null;
   const selectedNativePerk = selectedPerkId ? catalogPerks.find((perk) => perk.id === selectedPerkId) ?? null : null;
   const selectedPerk = selectedPerkId ? effectivePerks.find((perk) => perk.id === selectedPerkId) ?? null : null;
@@ -218,10 +224,19 @@ export default function App({ isAdmin = !isHostedApp, canManageAccounts = !isHos
       buildSessions: { ...buildSessions, [side]: { selectedKillerId, selectedPerkId, equippedPerkIds, activeBuildId, buildName, conversationKey, scenario } },
       paneLayout,
       sidebarLayout,
-      catalogScrollPositions: { ...catalogScrollPositionsRef.current }
+      catalogScrollPositions: { ...catalogScrollPositionsRef.current },
+      dismissedPlayedBuilds
     };
     try { appStorage.setItem(APP_SESSION_STORAGE_KEY, JSON.stringify(session)); } catch { /* Reprise indisponible si le navigateur bloque le stockage. */ }
-  }, [activeView, side, soundEnabled, musicVolume, selectedKillerId, selectedPerkId, equippedPerkIds, activeBuildId, buildName, conversationKey, scenario, buildSessions, paneLayout, sidebarLayout, readOnly]);
+  }, [activeView, side, soundEnabled, musicVolume, selectedKillerId, selectedPerkId, equippedPerkIds, activeBuildId, buildName, conversationKey, scenario, buildSessions, paneLayout, sidebarLayout, readOnly, dismissedPlayedBuilds]);
+
+  useEffect(() => {
+    let active = true;
+    const refresh = () => { void readStatisticsSnapshot(currentAssistantServerUrl()).then(snapshot => { if (active) setMatchHistory(snapshot.matchHistory); }).catch(() => undefined); };
+    refresh();
+    const timer = window.setInterval(refresh, 60_000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [activeView, nextStatisticsSyncAt]);
 
   useEffect(() => {
     if (!isHostedApp) return;
@@ -415,6 +430,15 @@ export default function App({ isAdmin = !isHostedApp, canManageAccounts = !isHos
       setRepositoryMessage(errorMessage(error));
       setCanResetStorage(repositoryState.persistent);
     }
+  }
+
+  function addPlayedBuild(build: PlayedBuild): void {
+    if (readOnly) return;
+    try {
+      buildRepository.create(build.draft);
+      refreshSavedBuilds();
+      setRepositoryMessage("Build joué ajouté aux builds enregistrés.");
+    } catch (error) { setRepositoryMessage(errorMessage(error)); }
   }
 
   function saveBuild(): void {
@@ -1017,7 +1041,7 @@ export default function App({ isAdmin = !isHostedApp, canManageAccounts = !isHos
                 onDelete={deleteBuild}
                 onResetStorage={resetStorage}
               />
-              {calculation
+              {playedBuilds.length > 0 ? <PlayedBuilds builds={playedBuilds} readOnly={readOnly} onAdd={addPlayedBuild} onDismiss={key => setDismissedPlayedBuilds(current => [...current, key])} /> : calculation
                 ? <BuildSummary calculation={calculation} perks={equippedPerks} scenario={scenario} />
                 : <div className="build-summary-content"><div className="compact-section-heading"><div><span className="section-icon" aria-hidden="true">▤</span><h2>Build Summary</h2></div></div><p className="panel-empty">Aucun build à résumer.</p></div>}
             </section>
@@ -1228,7 +1252,9 @@ function Topbar({
           <span>Build Analyzer</span>
         </button>
         <button className="role-toggle" type="button" onClick={onToggleSide} aria-label={side === "killer" ? "Passer au mode Survivant" : "Passer au mode Tueur"} title={side === "killer" ? "Mode Tueur — passer en Survivant" : "Mode Survivant — passer en Tueur"}>
-          <RoleIcon side={side} />
+          <span className={`role-choice ${side === "killer" ? "selected" : ""}`}><RoleIcon side="killer" /><span>Tueur</span></span>
+          <span className="role-switch-hint" aria-hidden="true">⇄</span>
+          <span className={`role-choice ${side === "survivor" ? "selected" : ""}`}><RoleIcon side="survivor" /><span>Survivant</span></span>
         </button>
       </div>
       <nav className="main-navigation" aria-label="Navigation principale" ref={navigation}>
@@ -1264,8 +1290,8 @@ function Topbar({
 
 function RoleIcon({ side }: { side: PerkSide }) {
   return side === "killer"
-    ? <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="7" r="3" /><path d="M5 21v-2a7 7 0 0 1 14 0v2M3 12h18" /></svg>
-    : <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 20 20 4M8 4h8l2 5-6 5-6-5 2-5ZM9 17h6" /></svg>;
+    ? <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 15a9 9 0 1 1 14 0l-2 1v5H7v-5Z" /><circle cx="8.5" cy="10" r="1.5" fill="currentColor" /><circle cx="15.5" cy="10" r="1.5" fill="currentColor" /><path d="m12 13-1 3h2ZM10 18v3m4-3v3" /></svg>
+    : <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="15" cy="4" r="2" /><path d="m12 8 4 4 4-1M12 8l-3 5 4 3-2 6M12 8l-5 2-3-2M9 13l-3 6H2" /></svg>;
 }
 
 function SettingsModal({ soundEnabled, volume, onSoundEnabledChange, onVolumeChange, onClose }: {

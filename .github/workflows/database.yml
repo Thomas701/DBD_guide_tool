@@ -41,6 +41,8 @@ jobs:
             -f supabase/migrations/202611280002_leaderboard_favorites.sql \
             -f supabase/migrations/202611290001_survivor_performance_mmr.sql \
             -f supabase/migrations/202611290002_survivor_stability_and_ranks.sql \
+            -f supabase/migrations/202611300001_survivor_popularity.sql \
+            -f tests/database/survivor-popularity.sql \
             -f tests/database/survivor-mmr.sql \
             -f tests/database/accounts.sql \
             -f tests/database/administrators.sql \

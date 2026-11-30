@@ -1,4 +1,6 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { GLOBAL_MECHANICS } from "../../data/global-mechanics.js";
+import { readSurvivorPopularity } from "../../services/survivor-popularity.js";
 
 import { killerPortraitUrl, killerPropertyIconUrl } from "../../app/assets.js";
 import { difficultyLabels, sizeLabels } from "../../app/labels.js";
@@ -32,7 +34,16 @@ const propertyIcons = {
 };
 
 export function KillerSelector({ killers, selectedKillerId, options, listView, filtersVisible, side, onOptionsChange, onListViewChange, onFiltersVisibleChange, onShowInfo, onSelect }: KillerSelectorProps) {
-  const visibleKillers = useMemo(() => selectKillers(killers, options), [killers, options]);
+  const [popularity, setPopularity] = useState<Record<string, number> | null>(null);
+  const [popularityError, setPopularityError] = useState(false);
+  useEffect(() => {
+    if (side !== "survivor") return;
+    let active = true;
+    setPopularityError(false);
+    void readSurvivorPopularity(killers).then(data => { if (active) setPopularity(data); }).catch(() => { if (active) setPopularityError(true); });
+    return () => { active = false; };
+  }, [side, killers]);
+  const visibleKillers = useMemo(() => selectKillers(killers, options, popularity ?? {}), [killers, options, popularity]);
   const survivorMode = side === "survivor";
   const characterLabel = survivorMode ? "survivant" : "tueur";
   const characterLabelPlural = survivorMode ? "survivants" : "tueurs";
@@ -71,11 +82,13 @@ export function KillerSelector({ killers, selectedKillerId, options, listView, f
             value={options.sortBy}
             onChange={(event) => onOptionsChange({
               ...options,
-              sortBy: event.target.value as KillerSortKey
+              sortBy: event.target.value as KillerSortKey,
+              direction: event.target.value === "popularity" ? "desc" : options.direction
             })}
           >
             {!survivorMode && <><option value="tier">Tier</option><option value="difficulty">Difficulté</option><option value="speed">Vitesse</option><option value="terrorRadius">Rayon de terreur</option></>}
             <option value="name">Nom</option>
+            {survivorMode && <option value="popularity" disabled={!popularity}>Popularité</option>}
           </select>
         </label>
         <button
@@ -96,6 +109,7 @@ export function KillerSelector({ killers, selectedKillerId, options, listView, f
         </button>
       </section>
 
+      {survivorMode && <p className="catalog-popularity-note" role="status">{popularityError ? "Popularité globale indisponible pour le moment." : popularity ? "Popularité : part des survivants observés dans tous les matchs archivés du site, tous modes confondus." : "Chargement de la popularité globale…"}</p>}
       {visibleKillers.length > 0 ? (
         <section className={`killer-grid${listView ? " killer-list" : ""}`} aria-label={`Liste des ${characterLabelPlural}`} data-survivor={survivorMode}>
           {visibleKillers.map((killer) => {
@@ -120,7 +134,11 @@ export function KillerSelector({ killers, selectedKillerId, options, listView, f
                 <span className="killer-card-body">
                   <strong>{killer.name.fr ?? killer.name.en ?? killer.id}</strong>
                   {killer.name.en && killer.name.en !== killer.name.fr && <small>{killer.name.en}</small>}
-                  <span className="stat-row">
+                  {survivorMode ? <span className="survivor-card-stats">
+                    <span><b>{GLOBAL_MECHANICS.survivor.walkSpeed.toLocaleString("fr-FR")} m/s</b><small>Marche</small></span>
+                    <span><b>{GLOBAL_MECHANICS.survivor.runSpeed.toLocaleString("fr-FR")} m/s</b><small>Course</small></span>
+                    <span title="Part des survivants observés dans les matchs de toute la base"><b>{popularity ? `${(popularity[killer.id] ?? 0).toLocaleString("fr-FR", { maximumFractionDigits: 2 })} %` : "—"}</b><small>Popularité</small></span>
+                  </span> : <><span className="stat-row">
                     <span className="property-item">
                       <span className="property-main">
                         {propertyIcons.speed && <img className="property-icon" src={propertyIcons.speed} alt="" />}
@@ -151,7 +169,7 @@ export function KillerSelector({ killers, selectedKillerId, options, listView, f
                       </span>
                       <span className="property-label">Difficulté</span>
                     </span>
-                  </span>
+                  </span></>}
                 </span>
                 {!survivorMode && <span className="killer-list-info" role="button" tabIndex={0} aria-label={`Afficher le pouvoir de ${killer.name.fr ?? killer.id}`} onClick={(event) => { event.stopPropagation(); onShowInfo(killer); }} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onShowInfo(killer); } }}>i</span>}
               </button>
