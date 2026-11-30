@@ -147,8 +147,10 @@ test("le registre publié est cohérent et complet", async () => {
   }
   assert.ok(published.game.version, "version du jeu");
   // The synchronous values module and the assistant text are generated from the same document.
-  assert.equal(renderValuesModule(published), await readFile(new URL("../../src/data/generated/game-constant-values.ts", import.meta.url), "utf8"));
-  assert.equal(renderAssistantMarkdown(published), await readFile(new URL("../../src/data/generated/game-constants.md", import.meta.url), "utf8"));
+  // Line endings are normalised: a Windows checkout (core.autocrlf) stores the generated files with CRLF.
+  const text = async (path) => (await readFile(new URL(path, import.meta.url), "utf8")).replaceAll("\r\n", "\n");
+  assert.equal(renderValuesModule(published), await text("../../src/data/generated/game-constant-values.ts"));
+  assert.equal(renderAssistantMarkdown(published), await text("../../src/data/generated/game-constants.md"));
 });
 
 test("les données personnalisées du site sont conservées et identifiées comme telles", async () => {
