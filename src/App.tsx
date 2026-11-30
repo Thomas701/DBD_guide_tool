@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import howToPlayText from "../partie_dbd.txt?raw";
-import fixedStatisticsText from "../statistiques_fixe.txt?raw";
+import constantsReferenceText from "./data/generated/game-constants.md?raw";
+import { ConstantsView } from "./features/constants/ConstantsView.js";
 import { isHostedApp } from "./app/cloud.js";
 import { ResponsiveInspector } from "./components/ResponsiveInspector.js";
 import { appStorage } from "./services/account-storage.js";
@@ -956,7 +957,7 @@ export default function App({ isAdmin = !isHostedApp, canManageAccounts = !isHos
                 ? <BuildAnalyzer calculation={calculation} perks={equippedPerks} character={selectedKiller} side={side} serverUrl={currentAssistantServerUrl()} />
                 : <EmptyCenterPanel title="Impact Analysis" action={`Choisir un ${side === "survivor" ? "survivant" : "tueur"}`} onAction={() => showView("killers")}>Sélectionnez un {side === "survivor" ? "survivant" : "tueur"} pour commencer l’analyse.</EmptyCenterPanel>}
               <ResizeHandle orientation="horizontal" label="Redimensionner l’analyse et l’assistant" onDelta={resizeCenter} onReset={() => setPaneLayout(DEFAULT_PANE_LAYOUT)} />
-              {readOnly ? <section className="analyzer-panel build-assistant"><p>Assistant indisponible en lecture seule.</p></section> : <BuildAssistant currentBuild={currentBuildExport} allKillers={effectiveKillers} allSurvivors={survivors} allPerks={effectivePerks} savedBuilds={savedBuilds} perkTierList={perkTierList} howToPlay={howToPlayText} constants={fixedStatisticsText} perkDescriptionOverrides={descriptionOverrides} onApplyActions={applyChatActions} />}
+              {readOnly ? <section className="analyzer-panel build-assistant"><p>Assistant indisponible en lecture seule.</p></section> : <BuildAssistant currentBuild={currentBuildExport} allKillers={effectiveKillers} allSurvivors={survivors} allPerks={effectivePerks} savedBuilds={savedBuilds} perkTierList={perkTierList} howToPlay={howToPlayText} constants={constantsReferenceText} perkDescriptionOverrides={descriptionOverrides} onApplyActions={applyChatActions} />}
             </>
           )}
 
@@ -1067,80 +1068,6 @@ function EmptyCenterPanel({ title, action, onAction, children }: {
       </div>
     </section>
   );
-}
-
-type FixedStatisticsBlock =
-  | { type: "heading"; level: number; text: string }
-  | { type: "paragraph"; text: string }
-  | { type: "table"; columns: string[]; rows: string[][] };
-
-function ConstantsView({ scrollTop, onScroll }: { scrollTop: number; onScroll: (scrollTop: number) => void }) {
-  const [query, setQuery] = useState("");
-  const pageRef = useRef<HTMLElement>(null);
-  const blocks = useMemo(() => parseFixedStatistics(fixedStatisticsText), []);
-  const normalizedQuery = query.trim().toLocaleLowerCase("fr");
-  const visibleBlocks = blocks.flatMap((block) => {
-    if (!normalizedQuery) return [block];
-    if (block.type === "table") {
-      const rows = block.rows.filter((row) => row.join(" ").toLocaleLowerCase("fr").includes(normalizedQuery));
-      return rows.length > 0 ? [{ ...block, rows }] : [];
-    }
-    return block.text.toLocaleLowerCase("fr").includes(normalizedQuery) ? [block] : [];
-  });
-
-  useEffect(() => {
-    pageRef.current?.scrollTo({ top: scrollTop, behavior: "auto" });
-  }, []);
-
-  return <main className="constants-page" ref={pageRef} onScroll={(event) => onScroll(event.currentTarget.scrollTop)}>
-    <header className="constants-header">
-      <div><span className="eyebrow">Dead by Daylight</span><h1>Constantes</h1><p>Valeurs de référence et unités de mesure utilisées dans le jeu.</p></div>
-      <label className="constants-search"><span>Rechercher</span><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Ex. générateur, 4,6 m/s…" autoComplete="off" /></label>
-    </header>
-    <section className="constants-content" aria-label="Constantes de Dead by Daylight">
-      {visibleBlocks.length > 0 ? visibleBlocks.map((block, index) => {
-        if (block.type === "heading") {
-          const Heading = `h${Math.min(block.level + 1, 3)}` as "h2" | "h3";
-          return <Heading key={`heading-${index}`} className={`constants-heading level-${block.level}`}>{formatGuideText(block.text)}</Heading>;
-        }
-        if (block.type === "paragraph") return <p key={`paragraph-${index}`} className="constants-note">{formatGuideText(block.text)}</p>;
-        return <div className="constants-table-wrap" key={`table-${index}`}><table className="constants-table"><thead><tr>{block.columns.map((column, columnIndex) => <th key={columnIndex}>{formatGuideText(column)}</th>)}</tr></thead><tbody>{block.rows.map((row, rowIndex) => <tr key={rowIndex}>{row.map((cell, cellIndex) => <td key={cellIndex}>{formatGuideText(cell)}</td>)}</tr>)}</tbody></table></div>;
-      }) : <p className="constants-empty">Aucune constante ne correspond à cette recherche.</p>}
-    </section>
-  </main>;
-}
-
-
-function parseFixedStatistics(source: string): FixedStatisticsBlock[] {
-  const blocks: FixedStatisticsBlock[] = [];
-  const lines = source.replace(/\r/g, "").split("\n");
-  for (let index = 0; index < lines.length;) {
-    const line = lines[index]?.trim() ?? "";
-    if (!line || line === "---") { index += 1; continue; }
-    const heading = /^(#{1,3})\s+(.+)$/.exec(line);
-    if (heading) { const [, marks = "#", text = ""] = heading; blocks.push({ type: "heading", level: marks.length, text }); index += 1; continue; }
-    if (line.startsWith("|") && /^\|\s*:?-+/.test(lines[index + 1]?.trim() ?? "")) {
-      const columns = tableCells(line);
-      index += 2;
-      const rows: string[][] = [];
-      while ((lines[index]?.trim() ?? "").startsWith("|")) { rows.push(tableCells(lines[index] ?? "")); index += 1; }
-      blocks.push({ type: "table", columns, rows });
-      continue;
-    }
-    const paragraph: string[] = [];
-    while (index < lines.length) {
-      const current = lines[index]?.trim() ?? "";
-      if (!current || current === "---" || current.startsWith("#") || current.startsWith("|")) break;
-      paragraph.push(current);
-      index += 1;
-    }
-    if (paragraph.length) blocks.push({ type: "paragraph", text: paragraph.join(" ") }); else index += 1;
-  }
-  return blocks;
-}
-
-function tableCells(line: string): string[] {
-  return line.trim().replace(/^\||\|$/g, "").split("|").map((cell) => cell.trim());
 }
 
 function ResizeHandle({ orientation, label, onDelta, onReset }: {

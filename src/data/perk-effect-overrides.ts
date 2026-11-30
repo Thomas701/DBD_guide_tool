@@ -17,7 +17,7 @@ const hit = condition("after_basic_attack");
 const completed = condition("generator_completed");
 const endgame = condition("exit_gates_powered");
 
-/** Revue des descriptions natives au rang III, d’après statistiques_fixe.txt et les notes de patch BHVR. */
+/** Revue des descriptions natives au rang III, d’après le registre de constantes (src/data/generated/game-constants.json) et les notes de patch BHVR. */
 export const PERK_EFFECT_OVERRIDES: Readonly<Record<string, readonly PerkEffect[]>> = {
   "laughingstock": [
     info("generator.aura", "Auras des générateurs terminés", "Visibles en permanence une fois le générateur terminé."),

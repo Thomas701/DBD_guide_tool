@@ -5,3 +5,7 @@ dist/
 !.env.example
 .data/
 .tmp-*
+
+# .NET build output of tools/dbd-extractor
+tools/dbd-extractor/bin/
+tools/dbd-extractor/obj/

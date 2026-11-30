@@ -285,7 +285,7 @@ name;speed;terror_rayon;size;tierlist;difficulty
 le piégeur;4.6;32;big;D;easy
 le spectre;4.6;32;big;C+;easy
 le montagnard;4.6;40;big;A+;normal
-l'infirmière;3.8;32;normal;S+;nightmare
+l'infirmière;3.85;32;normal;S+;nightmare
 la harpie;4.4;24;normal;C+;nightmare
 le docteur;4.6;32;big;D;difficult
 la chasseuse;4.4;20;big;C-;normal

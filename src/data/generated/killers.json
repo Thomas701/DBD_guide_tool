@@ -57,7 +57,7 @@
       "en": "The Nurse"
     },
     "portrait": "DBDImages-main/DBDImages-main/images/characters/killer/nurse.png",
-    "speed": 3.8,
+    "speed": 3.85,
     "terrorRadius": 32,
     "size": "normal",
     "tier": "S+",
