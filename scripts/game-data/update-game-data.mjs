@@ -91,7 +91,9 @@ function run(command, commandArgs, { allowFailure = false } = {}) {
 
 function buildExtractor() {
   step("0. Compilation de tools/dbd-extractor (SDK .NET 10 requis)");
-  const dotnet = process.env.DOTNET ?? "dotnet";
+  // Prefers the SDK installed locally in .data/dotnet (the extractor targets .NET 10).
+  const localDotnet = join(root, ".data", "dotnet", process.platform === "win32" ? "dotnet.exe" : "dotnet");
+  const dotnet = process.env.DOTNET ?? (existsSync(localDotnet) ? localDotnet : "dotnet");
   run(dotnet, ["build", join(root, "tools/dbd-extractor/DbdExtractor.csproj"), "-c", "Release", "-o", dirname(extractor)]);
 }
 

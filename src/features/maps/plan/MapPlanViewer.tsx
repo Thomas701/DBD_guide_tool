@@ -1,0 +1,499 @@
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { loadPlan, renderSeed, SeedImageCache, type LoadedPlan, type PlanImage } from "../../../app/map-plan/loader.js";
+import { mapDisplayName, realmName, type MapEntry } from "../../../services/map-catalog.js";
+import { countCategories, DEFAULT_PLAN_STYLE, OBSTACLE_CLASSES, PLAYABILITY_RULES, seedObjects, type PlanObject, type PlanStyle } from "../../../services/map-plan/plan.js";
+import { distanceMetres, fitView, pick, scaleBar, toPlan, toScreen, zoomAt, type PlanView } from "../../../services/map-plan/view.js";
+import { CATEGORY_DEFAULT_COLORS } from "../../../services/map-viewer-settings.js";
+import "./plan.css";
+
+type Shape = "square" | "circle" | "diamond" | "bar" | "triangle" | "ring";
+
+interface CategoryInfo { id: string; label: string; single: string; shape: Shape; potentialOnly?: boolean }
+
+const CATEGORIES: readonly CategoryInfo[] = [
+  { id: "generator", label: "Générateurs", single: "Générateur", shape: "square" },
+  { id: "exitGate", label: "Portes de sortie", single: "Porte de sortie", shape: "bar" },
+  { id: "hatch", label: "Trappe", single: "Trappe", shape: "diamond" },
+  { id: "hook", label: "Crochets", single: "Crochet", shape: "circle" },
+  { id: "pallet", label: "Palettes", single: "Palette", shape: "bar" },
+  { id: "vault", label: "Fenêtres et passages", single: "Fenêtre ou passage", shape: "diamond" },
+  { id: "locker", label: "Casiers", single: "Casier", shape: "square" },
+  { id: "chest", label: "Coffres", single: "Coffre", shape: "square" },
+  { id: "totem", label: "Totems", single: "Totem", shape: "triangle" },
+  { id: "breakable", label: "Murs destructibles", single: "Mur destructible", shape: "bar" },
+  { id: "basement", label: "Sous-sol", single: "Sous-sol", shape: "square" },
+  { id: "survivorSpawn", label: "Apparition des survivants", single: "Apparition possible d'un survivant", shape: "ring", potentialOnly: true },
+  { id: "killerSpawn", label: "Apparition du tueur", single: "Apparition possible du tueur", shape: "ring", potentialOnly: true },
+];
+
+const CATEGORY_BY_ID = new Map(CATEGORIES.map((category) => [category.id, category]));
+const DEFAULT_HIDDEN = new Set(["locker", "chest", "survivorSpawn", "killerSpawn"]);
+
+interface Marker { kind: "object" | "potential"; category: string; position: readonly [number, number, number]; yaw: number; added?: boolean | undefined; frequency?: number }
+
+const BAR_LENGTH: Record<string, number> = { pallet: 2.6, exitGate: 3.4, breakable: 2.6 };
+
+function drawMarker(context: CanvasRenderingContext2D, marker: Marker, sx: number, sy: number, size: number): void {
+  const info = CATEGORY_BY_ID.get(marker.category);
+  const color = CATEGORY_DEFAULT_COLORS[marker.category] ?? "#ffffff";
+  context.save();
+  context.translate(sx, sy);
+  context.lineWidth = 1.5;
+  if (marker.kind === "potential") {
+    context.globalAlpha = 0.45 + 0.55 * Math.min(1, (marker.frequency ?? 0) * 3);
+    context.strokeStyle = color;
+    context.setLineDash([2, 2]);
+    context.beginPath();
+    context.arc(0, 0, size * 0.55, 0, Math.PI * 2);
+    context.stroke();
+    context.restore();
+    return;
+  }
+  // Screen y points down: a counter-clockwise plan yaw is a clockwise canvas rotation.
+  context.rotate(-marker.yaw);
+  context.fillStyle = marker.added ? "rgba(0,0,0,0.35)" : color;
+  context.strokeStyle = marker.added ? color : "#0a0a0a";
+  if (marker.added) { context.setLineDash([3, 2]); context.lineWidth = 2; }
+  const half = size / 2;
+  context.beginPath();
+  switch (info?.shape ?? "circle") {
+    case "square": context.rect(-half, -half, size, size); break;
+    case "diamond": context.moveTo(0, -half * 1.2); context.lineTo(half * 1.2, 0); context.lineTo(0, half * 1.2); context.lineTo(-half * 1.2, 0); context.closePath(); break;
+    case "triangle": context.moveTo(0, -half * 1.2); context.lineTo(half * 1.1, half * 0.9); context.lineTo(-half * 1.1, half * 0.9); context.closePath(); break;
+    case "bar": {
+      // Pallets and gates lie across the object's Y axis.
+      const length = size * (BAR_LENGTH[marker.category] ?? 2);
+      context.rect(-size * 0.3, -length / 2, size * 0.6, length);
+      break;
+    }
+    default: context.arc(0, 0, half * 0.85, 0, Math.PI * 2);
+  }
+  context.fill();
+  context.stroke();
+  context.restore();
+}
+
+const styleKey = (style: PlanStyle) => `${Number(style.relief)}${Number(style.foliage)}${Number(style.upperFloors)}`;
+
+export function MapPlanViewer({ map, onClose }: { map: MapEntry; onClose: () => void }) {
+  const summary = map.plan!;
+  const [loaded, setLoaded] = useState<LoadedPlan | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [seedIndex, setSeedIndex] = useState(0);
+  const [seedDraft, setSeedDraft] = useState<string | null>(null);
+  const [playable, setPlayable] = useState(true);
+  const [showPotential, setShowPotential] = useState(false);
+  const [hidden, setHidden] = useState<ReadonlySet<string>>(DEFAULT_HIDDEN);
+  const [style, setStyle] = useState<PlanStyle>(DEFAULT_PLAN_STYLE);
+  const [legendOpen, setLegendOpen] = useState(() => typeof window === "undefined" || window.innerWidth > 720);
+  const [measuring, setMeasuring] = useState(false);
+  const [measure, setMeasure] = useState<Array<[number, number]>>([]);
+  const [hover, setHover] = useState<{ marker: Marker; x: number; y: number } | null>(null);
+  const [renderTime, setRenderTime] = useState<number | null>(null);
+  const [image, setImage] = useState<PlanImage | null>(null);
+
+  const stage = useRef<HTMLDivElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const view = useRef<PlanView | null>(null);
+  const cache = useMemo(() => new SeedImageCache(12), []);
+  const frame = useRef(0);
+  const drawRef = useRef<() => void>(() => undefined);
+  const scheduleDraw = useCallback(() => {
+    if (frame.current) return;
+    frame.current = requestAnimationFrame(() => { frame.current = 0; drawRef.current(); });
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    loadPlan(map.id, summary.version, controller.signal)
+      .then((result) => setLoaded(result))
+      .catch((reason: unknown) => { if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : "Le plan n'a pas pu être chargé."); });
+    return () => controller.abort();
+  }, [map.id, summary.version]);
+
+  const plan = loaded?.plan ?? null;
+  const seed = plan?.seeds[seedIndex] ?? null;
+
+  // Seed image: composed on demand, then the neighbours are prepared in idle time (instant previous / next).
+  useEffect(() => {
+    if (!loaded || !seed) return;
+    const key = `${seed.seed}|${styleKey(style)}`;
+    let current = cache.get(key);
+    if (!current) {
+      const started = performance.now();
+      current = renderSeed(loaded, seed, style);
+      setRenderTime(Math.round(performance.now() - started));
+      cache.set(key, current);
+    } else {
+      setRenderTime(0);
+    }
+    setImage(current);
+    let cancelled = false;
+    const neighbours = [seedIndex + 1, seedIndex - 1].map((index) => loaded.plan.seeds[index]).filter((item) => item !== undefined);
+    const prepare = () => {
+      const next = neighbours.shift();
+      if (cancelled || !next) return;
+      const nextKey = `${next.seed}|${styleKey(style)}`;
+      if (!cache.get(nextKey)) cache.set(nextKey, renderSeed(loaded, next, style));
+      schedule();
+    };
+    const idle = (window as Window & { requestIdleCallback?: (callback: () => void) => number }).requestIdleCallback;
+    const schedule = () => { if (!cancelled && neighbours.length) { if (idle) idle(prepare); else window.setTimeout(prepare, 50); } };
+    schedule();
+    return () => { cancelled = true; };
+  }, [loaded, seed, seedIndex, style, cache]);
+
+  const objects = useMemo<PlanObject[]>(() => (plan && seed ? seedObjects(plan, seed, { playable }) : []), [plan, seed, playable]);
+  const counts = useMemo(() => countCategories(objects, plan ?? undefined), [objects, plan]);
+  const markers = useMemo<Marker[]>(() => {
+    if (!plan) return [];
+    const list: Marker[] = [];
+    if (showPotential) {
+      for (const [category, points] of Object.entries(plan.summary.potential)) {
+        if (hidden.has(category)) continue;
+        for (const point of points) list.push({ kind: "potential", category, position: point.p, yaw: 0, frequency: point.f });
+      }
+    } else {
+      for (const category of ["survivorSpawn", "killerSpawn"]) {
+        if (hidden.has(category)) continue;
+        for (const point of plan.summary.potential[category] ?? []) list.push({ kind: "potential", category, position: point.p, yaw: 0, frequency: point.f });
+      }
+    }
+    for (const object of objects) if (!hidden.has(object.category)) list.push({ kind: "object", category: object.category, position: object.position, yaw: object.yaw, added: object.added });
+    return list;
+  }, [plan, objects, showPotential, hidden]);
+
+  const draw = useCallback(() => {
+    const element = canvas.current;
+    const container = stage.current;
+    if (!element || !container || !plan) return;
+    const ratio = window.devicePixelRatio || 1;
+    const width = container.clientWidth;
+    const height = container.clientHeight;
+    if (element.width !== Math.round(width * ratio) || element.height !== Math.round(height * ratio)) {
+      element.width = Math.round(width * ratio);
+      element.height = Math.round(height * ratio);
+    }
+    const context = element.getContext("2d");
+    if (!context) return;
+    if (!view.current) view.current = fitImage(plan, width, height);
+    const current = view.current;
+    context.setTransform(ratio, 0, 0, ratio, 0, 0);
+    context.fillStyle = "#0b0e11";
+    context.fillRect(0, 0, width, height);
+    if (image) {
+      context.imageSmoothingEnabled = current.scale < 3;
+      context.imageSmoothingQuality = "high";
+      context.drawImage(image, current.x0, current.y0, image.width * current.scale, image.height * current.scale);
+    }
+    // Grid of the tiles (16 m cells), faint.
+    context.strokeStyle = "rgba(255,255,255,0.06)";
+    context.lineWidth = 1;
+    const tile = plan.grid.tileSize;
+    context.beginPath();
+    for (let x = -plan.grid.width / 2; x <= plan.grid.width / 2; x += 1) {
+      const [sx, sy0] = toScreen(plan, current, x * tile, (plan.grid.height / 2) * tile);
+      const [, sy1] = toScreen(plan, current, x * tile, (-plan.grid.height / 2) * tile);
+      context.moveTo(Math.round(sx) + 0.5, sy0); context.lineTo(Math.round(sx) + 0.5, sy1);
+    }
+    for (let y = -plan.grid.height / 2; y <= plan.grid.height / 2; y += 1) {
+      const [sx0, sy] = toScreen(plan, current, (-plan.grid.width / 2) * tile, y * tile);
+      const [sx1] = toScreen(plan, current, (plan.grid.width / 2) * tile, y * tile);
+      context.moveTo(sx0, Math.round(sy) + 0.5); context.lineTo(sx1, Math.round(sy) + 0.5);
+    }
+    context.stroke();
+    const size = Math.max(6, Math.min(16, 5 + current.scale * 3.2));
+    for (const marker of markers) {
+      const [sx, sy] = toScreen(plan, current, marker.position[0], marker.position[1]);
+      if (sx < -40 || sy < -40 || sx > width + 40 || sy > height + 40) continue;
+      drawMarker(context, marker, sx, sy, size);
+    }
+    // Measure.
+    if (measure.length) {
+      context.save();
+      context.strokeStyle = "#ffffff";
+      context.fillStyle = "#ffffff";
+      context.lineWidth = 2;
+      const points = measure.map(([x, y]) => toScreen(plan, current, x, y));
+      context.beginPath();
+      points.forEach(([x, y], index) => (index ? context.lineTo(x, y) : context.moveTo(x, y)));
+      context.stroke();
+      for (const [x, y] of points) { context.beginPath(); context.arc(x, y, 4, 0, Math.PI * 2); context.fill(); }
+      if (measure.length === 2) {
+        const [[ax, ay], [bx, by]] = points as [[number, number], [number, number]];
+        const label = `${distanceMetres(measure[0]!, measure[1]!).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} m`;
+        context.font = "700 13px system-ui, sans-serif";
+        const textWidth = context.measureText(label).width;
+        const mx = (ax + bx) / 2, my = (ay + by) / 2 - 12;
+        context.fillStyle = "#0d1114e6";
+        context.fillRect(mx - textWidth / 2 - 6, my - 11, textWidth + 12, 20);
+        context.fillStyle = "#ffffff";
+        context.textAlign = "center";
+        context.fillText(label, mx, my + 4);
+      }
+      context.restore();
+    }
+    // Scale bar.
+    const bar = scaleBar(plan, current);
+    context.save();
+    context.translate(width - bar.pixels - 22, height - 22);
+    context.fillStyle = "#0d1114cc";
+    context.fillRect(-6, -18, bar.pixels + 12, 28);
+    context.strokeStyle = "#eef0f1";
+    context.lineWidth = 2;
+    context.beginPath();
+    context.moveTo(0, -4); context.lineTo(0, 2); context.lineTo(bar.pixels, 2); context.lineTo(bar.pixels, -4);
+    context.stroke();
+    context.fillStyle = "#eef0f1";
+    context.font = "700 11px system-ui, sans-serif";
+    context.fillText(`${bar.metres} m`, 4, -6);
+    context.restore();
+  }, [plan, image, markers, measure]);
+
+  useEffect(() => { drawRef.current = draw; scheduleDraw(); }, [draw, scheduleDraw]);
+
+  useEffect(() => {
+    const container = stage.current;
+    if (!container) return;
+    const observer = new ResizeObserver(() => scheduleDraw());
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, [scheduleDraw]);
+
+  const resetView = useCallback(() => {
+    const container = stage.current;
+    if (!plan || !container) return;
+    view.current = fitImage(plan, container.clientWidth, container.clientHeight);
+    scheduleDraw();
+  }, [plan, scheduleDraw]);
+
+  const zoom = useCallback((factor: number, sx?: number, sy?: number) => {
+    const container = stage.current;
+    if (!view.current || !container) return;
+    view.current = zoomAt(view.current, factor, sx ?? container.clientWidth / 2, sy ?? container.clientHeight / 2);
+    scheduleDraw();
+  }, [scheduleDraw]);
+
+  // Wheel zoom (non-passive listener: the page must not scroll).
+  useEffect(() => {
+    const element = canvas.current;
+    if (!element) return;
+    const onWheel = (event: WheelEvent) => {
+      event.preventDefault();
+      const rect = element.getBoundingClientRect();
+      zoom(Math.exp(-event.deltaY * (event.deltaMode === 1 ? 0.05 : 0.0015)), event.clientX - rect.left, event.clientY - rect.top);
+    };
+    element.addEventListener("wheel", onWheel, { passive: false });
+    return () => element.removeEventListener("wheel", onWheel);
+  }, [zoom, loaded]);
+
+  const seedCount = plan?.seeds.length ?? 0;
+  const goTo = useCallback((index: number) => {
+    if (!seedCount) return;
+    setSeedIndex(((index % seedCount) + seedCount) % seedCount);
+    setSeedDraft(null);
+  }, [seedCount]);
+  const randomSeed = useCallback(() => goTo(Math.floor(Math.random() * seedCount)), [goTo, seedCount]);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target && /^(INPUT|SELECT|TEXTAREA)$/.test(target.tagName)) return;
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      if (event.key === "ArrowRight") { goTo(seedIndex + 1); event.preventDefault(); }
+      else if (event.key === "ArrowLeft") { goTo(seedIndex - 1); event.preventDefault(); }
+      else if (event.key === "r" || event.key === "R") randomSeed();
+      else if (event.key === "+" || event.key === "=") zoom(1.25);
+      else if (event.key === "-") zoom(0.8);
+      else if (event.key === "0") resetView();
+      else if (event.key === "Escape" && (measuring || measure.length)) { setMeasuring(false); setMeasure([]); event.preventDefault(); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [goTo, seedIndex, randomSeed, zoom, resetView, measuring, measure.length]);
+
+  // Pointer: drag to pan, pinch to zoom, click to measure; hover shows the object under the cursor.
+  const pointers = useRef(new Map<number, { x: number; y: number }>());
+  const gesture = useRef<{ moved: boolean; startX: number; startY: number; distance: number } | null>(null);
+  const local = (event: ReactPointerEvent) => {
+    const rect = canvas.current!.getBoundingClientRect();
+    return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+  };
+  const onPointerDown = (event: ReactPointerEvent<HTMLCanvasElement>) => {
+    event.currentTarget.setPointerCapture(event.pointerId);
+    const point = local(event);
+    pointers.current.set(event.pointerId, point);
+    const all = [...pointers.current.values()];
+    gesture.current = { moved: all.length > 1, startX: point.x, startY: point.y, distance: all.length > 1 ? Math.hypot(all[0]!.x - all[1]!.x, all[0]!.y - all[1]!.y) : 0 };
+  };
+  const onPointerMove = (event: ReactPointerEvent<HTMLCanvasElement>) => {
+    const point = local(event);
+    const previous = pointers.current.get(event.pointerId);
+    if (previous && view.current && gesture.current) {
+      pointers.current.set(event.pointerId, point);
+      const all = [...pointers.current.values()];
+      if (all.length > 1) {
+        const distance = Math.hypot(all[0]!.x - all[1]!.x, all[0]!.y - all[1]!.y);
+        const middle = { x: (all[0]!.x + all[1]!.x) / 2, y: (all[0]!.y + all[1]!.y) / 2 };
+        if (gesture.current.distance > 0) view.current = zoomAt(view.current, distance / gesture.current.distance, middle.x, middle.y);
+        gesture.current.distance = distance;
+        gesture.current.moved = true;
+      } else {
+        const dx = point.x - previous.x, dy = point.y - previous.y;
+        if (Math.hypot(point.x - gesture.current.startX, point.y - gesture.current.startY) > 4) gesture.current.moved = true;
+        if (gesture.current.moved) view.current = { ...view.current, x0: view.current.x0 + dx, y0: view.current.y0 + dy };
+      }
+      setHover(null);
+      scheduleDraw();
+      return;
+    }
+    if (!plan || !view.current || event.pointerType !== "mouse") return;
+    const index = pick(plan, view.current, markers.map((marker) => marker.position), point.x, point.y, 10);
+    setHover(index >= 0 ? { marker: markers[index]!, x: point.x, y: point.y } : null);
+  };
+  const onPointerUp = (event: ReactPointerEvent<HTMLCanvasElement>) => {
+    const point = local(event);
+    pointers.current.delete(event.pointerId);
+    const current = gesture.current;
+    if (pointers.current.size === 0) gesture.current = null;
+    if (!current || current.moved || !plan || !view.current) return;
+    if (measuring) {
+      const planPoint = toPlan(plan, view.current, point.x, point.y);
+      setMeasure((previous) => (previous.length >= 2 ? [planPoint] : [...previous, planPoint]));
+      return;
+    }
+    if (event.pointerType !== "mouse") {
+      const index = pick(plan, view.current, markers.map((marker) => marker.position), point.x, point.y, 18);
+      setHover(index >= 0 ? { marker: markers[index]!, x: point.x, y: point.y } : null);
+    }
+  };
+
+  const toggleCategory = (id: string) => setHidden((current) => {
+    const next = new Set(current);
+    if (next.has(id)) next.delete(id); else next.add(id);
+    return next;
+  });
+
+  const added = seed?.add?.length ?? 0;
+  const issues = playable ? seed?.issues ?? [] : [];
+
+  return <main className="map-viewer map-plan">
+    <div className="map-viewer-stage" ref={stage}>
+      <canvas
+        ref={canvas}
+        className={`map-viewer-canvas${measuring ? " is-measuring" : ""}`}
+        aria-label={`Plan 2D de ${mapDisplayName(map)}`}
+        role="img"
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={(event) => { pointers.current.delete(event.pointerId); gesture.current = null; }}
+        onPointerLeave={() => setHover(null)}
+        onDoubleClick={(event) => { const point = local(event as unknown as ReactPointerEvent); zoom(1.6, point.x, point.y); }}
+      />
+      {hover ? <div className="map-plan-tooltip" style={{ left: hover.x + 14, top: hover.y + 14 }} role="status">
+        <strong>{CATEGORY_BY_ID.get(hover.marker.category)?.single ?? hover.marker.category}</strong>
+        {hover.marker.kind === "potential" ? <span>Emplacement possible · occupé dans {Math.round((hover.marker.frequency ?? 0) * 100)} % des graines</span> : null}
+        {hover.marker.added ? <span>Ajouté par l'outil pour atteindre 7 générateurs</span> : null}
+        {hover.marker.position[2] > 250 ? <span>En hauteur ({(hover.marker.position[2] / 100).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} m)</span> : hover.marker.position[2] < -250 ? <span>En sous-sol</span> : null}
+      </div> : null}
+    </div>
+
+    <div className="map-overlay">
+      <header className="map-viewer-toolbar">
+        <button type="button" className="map-tool" onClick={onClose}>← Maps</button>
+        <div className="map-viewer-title">
+          <strong>{mapDisplayName(map)} · plan 2D</strong>
+          <span>{realmName(map)}{renderTime !== null && renderTime > 0 ? ` · rendu en ${renderTime} ms` : ""}</span>
+        </div>
+        <div className="map-plan-seed" role="group" aria-label="Graine">
+          <button type="button" className="map-tool" onClick={() => goTo(seedIndex - 1)} disabled={!plan} aria-label="Graine précédente" title="Graine précédente (←)">◀</button>
+          <label>
+            <span>Graine</span>
+            <input
+              type="number"
+              inputMode="numeric"
+              min={plan?.seeds[0]?.seed}
+              max={plan?.seeds[seedCount - 1]?.seed}
+              value={seedDraft ?? String(seed?.seed ?? "")}
+              disabled={!plan}
+              onChange={(event) => {
+                setSeedDraft(event.target.value);
+                const wanted = Number(event.target.value);
+                const index = plan?.seeds.findIndex((item) => item.seed === wanted) ?? -1;
+                if (index >= 0) setSeedIndex(index);
+              }}
+              onBlur={() => setSeedDraft(null)}
+            />
+          </label>
+          <button type="button" className="map-tool" onClick={() => goTo(seedIndex + 1)} disabled={!plan} aria-label="Graine suivante" title="Graine suivante (→)">▶</button>
+          <button type="button" className="map-tool" onClick={randomSeed} disabled={!plan} title="Graine au hasard (R)">Au hasard</button>
+        </div>
+        <div className="map-segmented" role="group" aria-label="Zoom">
+          <button type="button" onClick={() => zoom(0.8)} aria-label="Dézoomer" title="Dézoomer (−)">−</button>
+          <button type="button" onClick={resetView} title="Ajuster à l'écran (0)">Ajuster</button>
+          <button type="button" onClick={() => zoom(1.25)} aria-label="Zoomer" title="Zoomer (+)">+</button>
+        </div>
+        <button type="button" className="map-tool" aria-pressed={measuring} onClick={() => { setMeasuring(!measuring); setMeasure([]); }} title="Cliquez deux points pour mesurer une distance à plat (Échap pour annuler)">Mesurer</button>
+      </header>
+
+      <div className="map-overlay-body">
+        <div className={`map-legend-drawer${legendOpen ? " is-open" : ""}`}>
+          <aside className="map-legend" aria-label="Légende du plan" aria-hidden={!legendOpen} inert={!legendOpen}>
+            <header><strong>Plan 2D</strong><small>{seed ? `Graine ${seed.seed} · ${seedCount} pré-générées` : ""}</small></header>
+            {error ? <p className="map-warning" role="alert">{error}</p> : !plan ? <p className="map-legend-note">Chargement du plan…</p> : <>
+              <section className="map-legend-section">
+                <div className="map-legend-actions">
+                  <button type="button" onClick={() => setHidden(new Set())}>Tout afficher</button>
+                  <button type="button" onClick={() => setHidden(new Set(CATEGORIES.map((category) => category.id)))}>Tout masquer</button>
+                </div>
+                <ul>
+                  {CATEGORIES.filter((category) => category.potentialOnly || counts[category.id] || plan.summary.potential[category.id]?.length).map((category) => <li key={category.id} className={hidden.has(category.id) ? "is-hidden" : undefined}>
+                    <label>
+                      <input type="checkbox" checked={!hidden.has(category.id)} onChange={() => toggleCategory(category.id)} />
+                      <span className={`map-swatch${category.shape === "diamond" ? " diamond" : ""}`} style={{ background: category.shape === "ring" ? "transparent" : CATEGORY_DEFAULT_COLORS[category.id], borderColor: category.shape === "ring" ? CATEGORY_DEFAULT_COLORS[category.id] : undefined }} />
+                      <span className="map-legend-label">{category.label}</span>
+                      <span className="map-legend-count" title={category.potentialOnly ? "Emplacements possibles sur l'ensemble des graines" : "Dans cette graine / emplacements possibles sur l'ensemble des graines"}>
+                        {category.potentialOnly ? plan.summary.potential[category.id]?.length ?? 0 : `${counts[category.id] ?? 0}${plan.summary.potential[category.id] ? ` / ${plan.summary.potential[category.id]!.length}` : ""}`}
+                      </span>
+                    </label>
+                  </li>)}
+                </ul>
+              </section>
+              <section className="map-legend-section">
+                <label className="map-switch"><input type="checkbox" checked={showPotential} onChange={(event) => setShowPotential(event.target.checked)} /> Emplacements possibles (toutes graines)</label>
+                <label className="map-switch"><input type="checkbox" checked={playable} onChange={(event) => setPlayable(event.target.checked)} /> Version jouable (7 générateurs)</label>
+                {added ? <p className="map-plan-note">{playable
+                  ? `La génération reproduite a placé ${seed!.g} générateurs : ${added} ajouté${added > 1 ? "s" : ""} par l'outil (contour pointillé), aux emplacements libres les plus éloignés des autres.`
+                  : `La génération reproduite n'a placé que ${seed!.g} générateurs (le jeu en place 7).`}</p> : null}
+                {issues.map((issue) => <p key={issue} className="map-warning" role="note">{PLAYABILITY_RULES[issue] ?? issue}</p>)}
+              </section>
+              <section className="map-legend-section">
+                <strong className="map-plan-heading">Terrain</strong>
+                <ul className="map-plan-terrain">
+                  <li><span className="map-plan-chip ground" /> Sol (plus clair = plus haut)</li>
+                  {OBSTACLE_CLASSES.map((item) => <li key={item.id}><span className="map-plan-chip" style={{ background: `rgb(${item.color.join(",")})` }} /> {item.label}</li>)}
+                  <li><span className="map-plan-chip" style={{ background: "rgb(52,92,58)" }} /> Arbre</li>
+                  <li><span className="map-plan-chip foliage" /> Feuillage (bloque la vue, pas le passage)</li>
+                  <li><span className="map-plan-chip upper" /> Étage au-dessus</li>
+                </ul>
+                <label className="map-switch"><input type="checkbox" checked={style.relief} onChange={(event) => setStyle({ ...style, relief: event.target.checked })} /> Relief ombré</label>
+                <label className="map-switch"><input type="checkbox" checked={style.foliage} onChange={(event) => setStyle({ ...style, foliage: event.target.checked })} /> Feuillage</label>
+                <label className="map-switch"><input type="checkbox" checked={style.upperFloors} onChange={(event) => setStyle({ ...style, upperFloors: event.target.checked })} /> Étages supérieurs</label>
+              </section>
+              <section className="map-legend-section">
+                <p className="map-legend-note">{plan.notice} Les objets sont placés comme dans la génération reproduite ; la disposition exacte d'une partie peut différer.</p>
+                <p className="map-legend-note">Molette ou pincement : zoom · glisser : déplacer · ← → : graine précédente / suivante · R : au hasard.</p>
+              </section>
+            </>}
+          </aside>
+          <button type="button" className="map-legend-tab" aria-expanded={legendOpen} aria-label={legendOpen ? "Masquer la légende" : "Afficher la légende"} title={legendOpen ? "Masquer la légende" : "Afficher la légende"} onClick={() => setLegendOpen(!legendOpen)}>{legendOpen ? "‹" : "›"}</button>
+        </div>
+      </div>
+    </div>
+  </main>;
+}
+
+function fitImage(plan: NonNullable<LoadedPlan["plan"]>, width: number, height: number): PlanView {
+  return fitView((plan.bounds.maxX - plan.bounds.minX) / plan.resolution, (plan.bounds.maxY - plan.bounds.minY) / plan.resolution, { width, height }, 24);
+}

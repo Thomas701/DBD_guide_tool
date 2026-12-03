@@ -5,7 +5,7 @@ import type { CommunityPlayer } from "../../services/community.js";
 import { cachedLeaderboard, LEADERBOARD_MODES as MODES, loadLeaderboard, readLeaderboardFilters, saveLeaderboardFilters, type LeaderboardResult } from "../../services/leaderboard.js";
 import { PlayerStatisticsButton } from "../../components/PlayerStatisticsButton.js";
 import { CommunityPagination } from "../account/AdministrationView.js";
-import { MmrHelp } from "./SurvivorMmrDetails.js";
+import { MmrHelp } from "./MmrHelp.js";
 import { MmrRankBadge, MmrRankLegend } from "../../components/MmrRankBadge.js";
 
 export function LeaderboardView({ onInspect, descriptionOverrides = {}, perkNames = {} }: { onInspect?: ((player: CommunityPlayer) => void) | undefined; descriptionOverrides?: Record<string, string>; perkNames?: Record<string, string> }) {

@@ -1,3 +1,4 @@
+using Serilog;
 using System.Diagnostics;
 using System.Text.RegularExpressions;
 using CUE4Parse.Compression;
@@ -26,6 +27,11 @@ public static class Program
     public static int Main(string[] args)
     {
         if (args.Length == 0 || args[0] is "-h" or "--help") { PrintUsage(); return 0; }
+        // CUE4Parse reports parsing problems through Serilog; without a logger they are silently dropped.
+        Serilog.Log.Logger = new Serilog.LoggerConfiguration()
+            .MinimumLevel.Is(Environment.GetEnvironmentVariable("DBD_EXTRACTOR_LOG") == "debug" ? Serilog.Events.LogEventLevel.Debug : Serilog.Events.LogEventLevel.Warning)
+            .WriteTo.Console(standardErrorFromLevel: Serilog.Events.LogEventLevel.Verbose)
+            .CreateLogger();
         try
         {
             var options = ParseOptions(args.Skip(1));
@@ -36,6 +42,12 @@ public static class Program
                 "list" => List(config, options),
                 "export" => Export(config, options),
                 "types" => Types(config, options),
+                "localize" => WithProvider(config, provider => MapCommands.Localize(provider, options)),
+                "export-map" => WithProvider(config, provider => MapCommands.ExportMap(provider, config, options)),
+                "export-assets" => WithProvider(config, provider => MapCommands.ExportAssets(provider, options)),
+                "export-collision" => WithProvider(config, provider => CollisionCommands.ExportCollision(provider, config, options)),
+                "export-layout" => WithProvider(config, provider => LayoutCommands.ExportLayout(provider, config, options)),
+                "export-plan" => WithProvider(config, provider => PlanCommands.ExportPlan(provider, config, options), cache: true),
                 _ => throw new ExtractorException($"Unknown command '{args[0]}'."),
             };
         }
@@ -46,7 +58,13 @@ public static class Program
         }
     }
 
-    static void PrintUsage() => Console.WriteLine("usage: dbd-extractor <info|list|export> [--out path] [--filter regex] [--paths-file file] [--max n] [--game dir] [--mappings file] [--fmodel-data dir]");
+    static int WithProvider(ExtractorConfig config, Func<DefaultFileProvider, int> action, bool cache = false)
+    {
+        using var provider = OpenProvider(config, cache);
+        return action(provider);
+    }
+
+    static void PrintUsage() => Console.WriteLine("usage: dbd-extractor <info|list|export|types|localize|export-map> [--out path] [--filter regex] [--paths-file file] [--max n] [--game dir] [--mappings file] [--fmodel-data dir]");
 
     static Dictionary<string, string> ParseOptions(IEnumerable<string> args)
     {
@@ -62,14 +80,18 @@ public static class Program
         return options;
     }
 
-    static DefaultFileProvider OpenProvider(ExtractorConfig config)
+    static DefaultFileProvider OpenProvider(ExtractorConfig config, bool cache = false)
     {
+        // Like FModel: unserialised properties fall back to the component template (e.g. the generator type of a
+        // tile's TileSpawnPoint lives in TileBase01). Without it the map exporter places no generators or hooks.
+        CUE4Parse.UE4.Assets.Exports.PropertyUtil.SearchPropertyInTemplate = true;
         if (config.OodlePath is not null) OodleHelper.Initialize(config.OodlePath);
         if (config.ZlibPath is not null) ZlibHelper.Initialize(config.ZlibPath);
-        var provider = new DefaultFileProvider(config.PaksDirectory, SearchOption.TopDirectoryOnly, new VersionContainer(EGame.GAME_DeadByDaylight), StringComparer.OrdinalIgnoreCase)
-        {
-            MappingsContainer = new FileUsmapTypeMappingsProvider(config.MappingsPath),
-        };
+        var versions = new VersionContainer(EGame.GAME_DeadByDaylight);
+        var provider = cache
+            ? new CachingFileProvider(config.PaksDirectory, SearchOption.TopDirectoryOnly, versions, StringComparer.OrdinalIgnoreCase)
+            : new DefaultFileProvider(config.PaksDirectory, SearchOption.TopDirectoryOnly, versions, StringComparer.OrdinalIgnoreCase);
+        provider.MappingsContainer = new FileUsmapTypeMappingsProvider(config.MappingsPath);
         provider.Initialize();
         provider.SubmitKey(new FGuid(), new FAesKey(config.AesKey));
         provider.PostMount();

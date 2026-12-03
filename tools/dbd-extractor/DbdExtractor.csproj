@@ -9,13 +9,32 @@
     <RootNamespace>DbdExtractor</RootNamespace>
     <InvariantGlobalization>true</InvariantGlobalization>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <!-- Source checkout of CUE4Parse (scripts/maps/fetch-cue4parse.mjs pins the commit). When present it is used instead
+         of the NuGet packages: the monthly NuGet build lags behind FModel and misses fixes the map exporter needs. -->
+    <Cue4ParseSource>$(MSBuildThisFileDirectory)../../.data/vendor/CUE4Parse</Cue4ParseSource>
+    <UseCue4ParseSource Condition="Exists('$(Cue4ParseSource)/CUE4Parse/CUE4Parse.csproj')">true</UseCue4ParseSource>
   </PropertyGroup>
 
-  <ItemGroup>
+  <ItemGroup Condition="'$(UseCue4ParseSource)' != 'true'">
     <!-- Version pinned on purpose: bump it together with the mappings when a new DBD build breaks parsing. -->
     <PackageReference Include="CUE4Parse" Version="1.2.2.202611" />
-    <!-- Overrides the vulnerable transitive 9.0.0 (GHSA-73j8-2gch-69rq) pulled by CUE4Parse. -->
+    <!-- Mesh / world / texture exporters (FModel's USD export, DeadByDaylightMapExporter for tiled maps). -->
+    <PackageReference Include="CUE4Parse-Conversion" Version="1.2.2.202611" />
+    <!-- Overrides the vulnerable transitive 9.0.0 (GHSA-73j8-2gch-69rq) pulled by the NuGet CUE4Parse. -->
     <PackageReference Include="Microsoft.Bcl.Memory" Version="10.0.9" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(UseCue4ParseSource)' == 'true'">
+    <ProjectReference Include="$(Cue4ParseSource)/CUE4Parse/CUE4Parse.csproj" />
+    <ProjectReference Include="$(Cue4ParseSource)/CUE4Parse-Conversion/CUE4Parse-Conversion.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Console logging of CUE4Parse warnings (parsing failures are otherwise silent). -->
+    <PackageReference Include="Serilog.Sinks.Console" Version="6.1.1" />
+    <!-- CUE4Parse-Conversion depends on SixLabors.ImageSharp 3.1.x, which has published advisories (NU1902/NU1903) and no
+         patched 3.x release. 4.x is not binary-compatible with CUE4Parse-Conversion. Accepted for this local tool: it only
+         decodes textures from the locally installed game, never untrusted images. -->
   </ItemGroup>
 
 </Project>

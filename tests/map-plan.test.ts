@@ -1,0 +1,190 @@
+/**
+ * 2D plan: seed expansion, playable completion, sprite placement, composition, colours and view geometry, on a
+ * synthetic plan; then consistency of every published plan (public/map-plans) with the runtime code.
+ */
+import assert from "node:assert/strict";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import test from "node:test";
+import {
+  colorizePlan, completeGenerators, composeData, countCategories, defaultRules, expandSeed, multiply, planImageSize, planPosition, planYaw,
+  playabilityIssues, seedObjects, seedPoints, spriteTransform, type PlanFile, type PlanSeed,
+} from "../src/services/map-plan/plan.js";
+import { distanceMetres, fitView, pick, scaleBar, toPlan, toScreen, zoomAt } from "../src/services/map-plan/view.js";
+
+const close = (actual: number, expected: number, epsilon = 1e-6) => assert.ok(Math.abs(actual - expected) < epsilon, `${actual} ≠ ${expected}`);
+
+// Unreal 3×4 matrices (rows X, Y, Z axes then translation).
+const IDENTITY = [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0];
+const translate = (x: number, y: number, z = 0) => [1, 0, 0, 0, 1, 0, 0, 0, 1, x, y, z];
+// Yaw +90° in Unreal (X → Y): row X = (0, 1, 0), row Y = (−1, 0, 0).
+const YAW_90 = [0, 1, 0, -1, 0, 0, 0, 0, 1, 0, 0, 0];
+
+function syntheticPlan(): PlanFile {
+  return {
+    schemaVersion: 1,
+    mapId: "Test",
+    build: "test",
+    generatedAt: "2026-12-03",
+    resolution: 10,
+    bounds: { minX: -100, maxX: 100, minY: -100, maxY: 100 },
+    grid: { width: 1, height: 1, tileSize: 200 },
+    atlas: { file: "atlas.png", width: 4, height: 2 },
+    strings: ["Gen", "Spawner", "Swap"],
+    matrices: [IDENTITY, translate(30, 40), translate(-50, 0), YAW_90, translate(0, 0, 400)],
+    blueprints: [
+      // 0: tile with a generator slot (child matrices are in the tile's frame), an empty spawner and a variation slot.
+      { name: "BP_TL_Test_C", sprite: [0, 0, 2, 2, -10, 10], slots: [[0, 1, -1, [[1, 1]]], [1, 2, 1, []], [2, 0, -1, [[2, 0]]]], points: [["generator", 1, 1], ["generator", 2, 1], ["generator", 4, 1]] },
+      { name: "BP_Generator_C", category: "generator", sprite: [2, 0, 1, 1, 0, 0] },
+      { name: "BP_Hook_C", category: "hook" },
+      { name: "BP_Basement_Hook_C", category: "hook" },
+    ],
+    tiles: [
+      [0, 0, [], []],
+      [0, 0, [[0, 0], [1, 1]], [[2, 3]]],
+    ],
+    quadrants: [],
+    actors: [[3, 3]],
+    seeds: [{ seed: 1, t: [0], a: [], g: 1 }, { seed: 2, t: [1], a: [0], g: 1, add: [[0, 0, 0]] }],
+    summary: { seeds: 2, playableBefore: 0, playableAfter: 0, generators: {}, potential: {}, coverage: [], rules: defaultRules(null) },
+    notice: "",
+  };
+}
+
+const TRANSLATE_10 = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 10, 0, 0, 1];
+const YAW_90_4 = [0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+
+test("multiply : a puis b, comme les matrices Unreal (vecteurs lignes)", () => {
+  // Translation (10, 0) then yaw 90°: (0, 10).
+  const m = multiply(TRANSLATE_10, YAW_90_4);
+  close(m[12]!, 0);
+  close(m[13]!, 10);
+  // Unreal yaw +90° (X → Y) is −90° in the plan frame (y flipped).
+  close(planYaw(YAW_90_4), -Math.PI / 2);
+  assert.deepEqual(planPosition([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 5, 6, 7, 1]), [5, -6, 7]);
+});
+
+test("expandSeed : emplacements actifs, désactivés, variations et apparitions de tuile", () => {
+  const plan = syntheticPlan();
+  const visited = (seed: PlanSeed) => { const names: string[] = []; expandSeed(plan, seed, ({ blueprint }) => { names.push(plan.blueprints[blueprint]!.name); }); return names; };
+  // Default: the generator child, the variation slot's own child (hook); the empty spawner stays empty.
+  assert.deepEqual(visited(plan.seeds[0]!), ["BP_TL_Test_C", "BP_Generator_C", "BP_Hook_C"]);
+  // Slot 0 off, slot 1 on (spawns its default actor: a generator), slot 2 swapped for the basement hook; plus the actor.
+  assert.deepEqual(visited(plan.seeds[1]!), ["BP_TL_Test_C", "BP_Generator_C", "BP_Basement_Hook_C", "BP_Basement_Hook_C"]);
+});
+
+test("seedObjects : positions dans le repère du plan (y inversé) et générateurs ajoutés", () => {
+  const plan = syntheticPlan();
+  const [generator] = seedObjects(plan, plan.seeds[0]!).filter((object) => object.category === "generator");
+  assert.deepEqual(generator!.position, [30, -40, 0]);
+  const playable = seedObjects(plan, plan.seeds[1]!, { playable: true });
+  assert.equal(playable.filter((object) => object.added).length, 1);
+  assert.equal(seedObjects(plan, plan.seeds[1]!).filter((object) => object.added).length, 0);
+});
+
+test("countCategories : les crochets du sous-sol ne comptent pas dans la population de la map", () => {
+  const plan = syntheticPlan();
+  const counts = countCategories(seedObjects(plan, plan.seeds[1]!), plan);
+  assert.equal(counts.hook, 2);
+  assert.equal(counts.hookPopulation ?? 0, 0);
+  assert.equal(countCategories(seedObjects(plan, plan.seeds[0]!), plan).hookPopulation, 1);
+});
+
+test("playabilityIssues : règles d'une partie standard", () => {
+  const rules = defaultRules([7, 12]);
+  const ok = { generator: 7, exitGate: 2, hatch: 1, hookPopulation: 9, hook: 14, totem: 5, basement: 1 };
+  assert.deepEqual(playabilityIssues(ok, rules), []);
+  assert.deepEqual(playabilityIssues({ ...ok, generator: 5, exitGate: 0, hookPopulation: 13 }, rules), ["generators", "exitGates", "hooks"]);
+  assert.deepEqual(playabilityIssues({ ...ok, totem: 4, basement: 0, hatch: 0 }, rules), ["hatches", "totems", "basements"]);
+});
+
+test("completeGenerators : le point libre le plus éloigné d'abord, jamais sur un générateur existant", () => {
+  const placed: Array<[number, number, number]> = [[0, 0, 0]];
+  const candidates: Array<[number, number, number]> = [[50, 0, 0], [1000, 0, 0], [400, 0, 0], [-800, 0, 0]];
+  assert.deepEqual(completeGenerators(placed, candidates, 3), [[1000, 0, 0], [-800, 0, 0]]);
+  // Already enough: nothing added. Not enough candidates: as many as possible.
+  assert.deepEqual(completeGenerators([[0, 0, 0], [1, 0, 0]], candidates, 2), []);
+  assert.equal(completeGenerators(placed, candidates, 10).length, 3);
+});
+
+test("seedPoints : emplacements possibles d'une catégorie, dans le repère du plan", () => {
+  const plan = syntheticPlan();
+  assert.deepEqual(seedPoints(plan, plan.seeds[0]!, "generator"), [[30, -40, 0], [-50, -0, 0], [0, -0, 400]]);
+});
+
+test("spriteTransform : un pixel du sprite tombe à sa position du plan, avec rotation", () => {
+  const plan = syntheticPlan();
+  const sprite = [0, 0, 4, 4, -20, 15];
+  for (const unreal of [[1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1], [0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1, 0, 12, -7, 0, 1]]) {
+    const [a, b, c, d, e, f] = spriteTransform(plan, sprite, unreal);
+    for (const [i, j] of [[0, 0], [3, 1], [2, 3]]) {
+      // Local plan point of the pixel, then Unreal local (x, −y), world Unreal, plan (x, −y), image pixel.
+      const lx = sprite[4]! + i! * plan.resolution, ly = sprite[5]! - j! * plan.resolution;
+      const ux = lx, uy = -ly;
+      const wx = ux * unreal[0]! + uy * unreal[4]! + unreal[12]!;
+      const wy = ux * unreal[1]! + uy * unreal[5]! + unreal[13]!;
+      const u = (wx - plan.bounds.minX) / plan.resolution, v = (plan.bounds.maxY - -wy) / plan.resolution;
+      close(a * i! + c * j! + e, u);
+      close(b * i! + d * j! + f, v);
+    }
+  }
+});
+
+test("composeData : maximum par canal, pixels transparents ignorés", () => {
+  const plan = syntheticPlan();
+  // Atlas 4×2: tile sprite (2×2) at (0,0), generator sprite (1×1) at (2,0).
+  const atlas = new Uint8ClampedArray(4 * 2 * 4);
+  const set = (x: number, y: number, rgba: number[]) => atlas.set(rgba, (y * 4 + x) * 4);
+  set(0, 0, [100, 0, 0, 255]); set(1, 0, [100, 10, 0, 255]); set(0, 1, [100, 0, 0, 255]); set(1, 1, [0, 0, 0, 0]);
+  set(2, 0, [50, 60, 0, 255]);
+  const { data, width, height } = composeData(plan, { data: atlas, width: 4 }, plan.seeds[0]!);
+  assert.deepEqual({ width, height }, planImageSize(plan));
+  const at = (x: number, y: number) => [...data.slice((y * width + x) * 4, (y * width + x) * 4 + 4)];
+  // Tile sprite origin (−10, 10) → image pixel (9, 9).
+  assert.deepEqual(at(9, 9), [100, 0, 0, 255]);
+  assert.deepEqual(at(10, 9), [100, 10, 0, 255]);
+  assert.deepEqual(at(10, 10), [0, 0, 0, 0]);
+  // Generator sprite at plan (30, −40) → pixel (13, 14): alone, its own values.
+  assert.deepEqual(at(13, 14), [50, 60, 0, 255]);
+  const colored = colorizePlan(data, width, height);
+  assert.equal(colored[(10 * width + 10) * 4 + 3], 0);
+  assert.equal(colored[(9 * width + 9) * 4 + 3], 255);
+  // 120 cm obstacle → medium obstacle colour.
+  assert.deepEqual([...colored.slice((14 * width + 13) * 4, (14 * width + 13) * 4 + 3)], [201, 164, 106]);
+});
+
+test("vue : plan ↔ écran, zoom autour d'un point, ajustement, échelle et sélection", () => {
+  const frame = { resolution: 12.5, bounds: { minX: -1000, maxX: 1000, minY: -500, maxY: 500 } };
+  const view = { scale: 2, x0: 30, y0: -10 };
+  const [sx, sy] = toScreen(frame, view, 250, -125);
+  const [x, y] = toPlan(frame, view, sx, sy);
+  close(x, 250); close(y, -125);
+  const zoomed = zoomAt(view, 1.5, sx, sy);
+  const [zx, zy] = toScreen(frame, zoomed, 250, -125);
+  close(zx, sx); close(zy, sy);
+  const fit = fitView(160, 80, { width: 800, height: 600 }, 0);
+  close(fit.scale, 5); close(fit.x0, 0); close(fit.y0, 100);
+  const bar = scaleBar(frame, { scale: 1, x0: 0, y0: 0 }, 150);
+  assert.equal(bar.metres, 20);
+  close(bar.pixels, 160);
+  const positions: Array<[number, number, number]> = [[0, 0, 0], [100, 0, 0]];
+  const [px, py] = toScreen(frame, view, 100, 0);
+  assert.equal(pick(frame, view, positions, px + 3, py, 10), 1);
+  assert.equal(pick(frame, view, positions, px + 40, py, 10), -1);
+  close(distanceMetres([0, 0, 0], [300, 400, 999]), 5);
+});
+
+// Published plans: the issues stored by the build are the ones the viewer recomputes.
+const published = existsSync("public/map-plans") ? readdirSync("public/map-plans").filter((id) => existsSync(join("public/map-plans", id, "plan.json"))) : [];
+test("plans publiés : jouabilité recalculée identique à celle du build", { skip: published.length === 0 }, () => {
+  for (const id of published) {
+    const plan = JSON.parse(readFileSync(join("public/map-plans", id, "plan.json"), "utf8")) as PlanFile;
+    assert.equal(plan.mapId, id);
+    assert.equal(plan.seeds.length, plan.summary.seeds);
+    for (const seed of plan.seeds.filter((_, index) => index % 100 === 0)) {
+      const counts = countCategories(seedObjects(plan, seed, { playable: true }), plan);
+      assert.deepEqual(playabilityIssues(counts, plan.summary.rules), [...(seed.issues ?? [])], `${id} graine ${seed.seed}`);
+      assert.equal(seedObjects(plan, seed).filter((object) => object.category === "generator").length, seed.g, `${id} graine ${seed.seed} : générateurs placés`);
+    }
+  }
+});

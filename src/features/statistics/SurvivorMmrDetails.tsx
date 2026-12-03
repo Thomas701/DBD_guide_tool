@@ -1,6 +1,5 @@
 import { useRef } from "react";
 import type { MmrEvent } from "../../services/statistics-mmr.js";
-import { MMR_PLACEMENT_MATCHES } from "../../services/mmr-ranks.js";
 import { EMBLEM_QUALITY_LABELS, EMBLEM_WIN_VALUES, expectedPerformance } from "../../services/performance-mmr.js";
 import { CRITERION_LABELS, EMBLEM_LABELS, SURVIVOR_MMR_CONFIG as survivorConfig } from "../../services/survivor-mmr.js";
 import { KILLER_CRITERION_LABELS, KILLER_EMBLEM_LABELS, KILLER_MMR_CONFIG as killerConfig } from "../../services/killer-mmr.js";
@@ -35,15 +34,6 @@ export function SurvivorMmrDetails({ event }: { event: MmrEvent }) {
     <p>Seuil personnel : {(p.expected * 100).toFixed(1)}/100, calculé à partir du MMR avant cette partie. Série avant ce match : {p.streakBefore} ; aucune amplification des gains ou pertes.</p>
     {p.anomalies.length > 0 && <ul>{p.anomalies.map(message => <li key={message}>{message}</li>)}</ul>}
     <small>Modèle {p.version} · estimation indépendante de Behaviour Interactive.</small>
-  </dialog></>;
-}
-
-export function MmrHelp({ killerMode }: { killerMode: boolean }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  return <><button type="button" className="mmr-help-button" aria-label="Comment fonctionne le MMR ?" title="Comment fonctionne le MMR ?" onClick={() => dialog.current?.showModal()}>?</button><dialog ref={dialog} className="survivor-mmr-details mmr-help-dialog" aria-label="Comment fonctionne le MMR ?" onClose={event => event.stopPropagation()}>
-    <header className="mmr-dialog-header"><h2>Comment fonctionne le MMR ?</h2><button type="button" className="secondary-button" aria-label="Fermer l’explication du MMR" onClick={() => dialog.current?.close()}>✕</button></header>
-    {killerMode ? <KillerMmrExplanation expanded /> : <SurvivorMmrExplanation expanded />}
-    <p>Chaque mode possède son classement et des seuils de rang fixes. Le rang est provisoire avant {MMR_PLACEMENT_MATCHES} parties évaluées ; sans partie exploitable, le joueur est non évalué. Ces rangs sont distincts des grades officiels.</p>
   </dialog></>;
 }
 

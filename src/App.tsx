@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type Keyboard
 import howToPlayText from "../partie_dbd.txt?raw";
 import constantsReferenceText from "./data/generated/game-constants.md?raw";
 import { ConstantsView } from "./features/constants/ConstantsView.js";
+import { MapsView } from "./features/maps/MapsView.js";
 import { isHostedApp } from "./app/cloud.js";
 import { ResponsiveInspector } from "./components/ResponsiveInspector.js";
 import { appStorage } from "./services/account-storage.js";
@@ -936,7 +937,7 @@ export default function App({ isAdmin = !isHostedApp, canManageAccounts = !isHos
 
       <BlindTestView active={activeView === "blindtest"} killers={killers} soundEnabled={soundEnabled} onSessionStart={startBlindTestSession} onSessionStop={stopBlindTestSession} />
       {publicPlayer && <PlayerStatisticsDialog key={publicPlayer.user_id} player={publicPlayer} onClose={() => setPublicPlayer(null)} onInspect={setPublicPlayer} />}
-      {activeView === "blindtest" ? null : activeView === "administration" && isAdmin ? <AdministrationView onInspect={onInspect} canManageAccounts={canManageAccounts} /> : activeView === "constants" ? <ConstantsView scrollTop={catalogScrollPositionsRef.current.constants} onScroll={(scrollTop) => rememberCatalogScroll("constants", scrollTop)} /> : activeView === "tiers" ? <TierListView killers={effectiveKillers} survivors={survivors} perkTierList={perkTierList} descriptionOverrides={descriptionOverrides} placements={tierOverrides} readOnly={readOnly} onMove={moveTier} onReset={resetTiers} /> : activeView === "leaderboard" ? <LeaderboardView onInspect={setPublicPlayer} descriptionOverrides={descriptionOverrides} perkNames={perkNames} /> : activeView === "statistics" ? <StatisticsView serverUrl={currentAssistantServerUrl()} nextSyncAt={nextStatisticsSyncAt} canEdit={isAdmin} readOnly={readOnly} nickname={nickname} onInspectPlayer={setPublicPlayer} /> : <main className={`analyzer-workspace view-${activeView}`} ref={workspaceRef} style={workspaceStyle}>
+      {activeView === "blindtest" ? null : activeView === "administration" && isAdmin ? <AdministrationView onInspect={onInspect} canManageAccounts={canManageAccounts} /> : activeView === "maps" ? <MapsView /> : activeView === "constants" ? <ConstantsView scrollTop={catalogScrollPositionsRef.current.constants} onScroll={(scrollTop) => rememberCatalogScroll("constants", scrollTop)} /> : activeView === "tiers" ? <TierListView killers={effectiveKillers} survivors={survivors} perkTierList={perkTierList} descriptionOverrides={descriptionOverrides} placements={tierOverrides} readOnly={readOnly} onMove={moveTier} onReset={resetTiers} /> : activeView === "leaderboard" ? <LeaderboardView onInspect={setPublicPlayer} descriptionOverrides={descriptionOverrides} perkNames={perkNames} /> : activeView === "statistics" ? <StatisticsView serverUrl={currentAssistantServerUrl()} nextSyncAt={nextStatisticsSyncAt} canEdit={isAdmin} readOnly={readOnly} nickname={nickname} onInspectPlayer={setPublicPlayer} /> : <main className={`analyzer-workspace view-${activeView}`} ref={workspaceRef} style={workspaceStyle}>
         <aside className={`analyzer-sidebar left-sidebar${activeView === "perks" ? " perks-sidebar" : ""}`}>
           <section className={`analyzer-panel selected-loadout-panel${activeView === "perks" ? " perks-loadout-panel" : ""}`} aria-label="Personnage et perks sélectionnés">
             <SelectedKillerCard killer={selectedKiller} side={side} readOnly={readOnly} onChange={() => showView("killers")} onRemove={removeKiller} terrorPlayback={terrorRadiusPlayback} onTerrorRadiusToggle={() => selectedKiller && void toggleTerrorRadius(selectedKiller)} onTerrorRadiusSeek={seekTerrorRadius} onTerrorRadiusVolumeChange={setTerrorRadiusVolume} onShowInfo={setKillerInfo} />
@@ -1185,10 +1186,10 @@ function Topbar({
         </button>
       </div>
       <nav className="main-navigation" aria-label="Navigation principale" ref={navigation}>
-        {(["build", "killers", "perks", "tiers", "blindtest", "constants", "statistics", "leaderboard", ...(isAdmin ? ["administration"] : [])] as AppView[]).map((view) => (
+        {(["build", "killers", "perks", "tiers", "blindtest", "constants", "maps", "statistics", "leaderboard", ...(isAdmin ? ["administration"] : [])] as AppView[]).map((view) => (
           <button className={activeView === view ? "active" : ""} type="button" onClick={() => onViewChange(view)} aria-current={activeView === view ? "page" : undefined} key={view}>
-            <span aria-hidden="true">{view === "build" ? "⌘" : view === "killers" ? side === "survivor" ? "◉" : "☠" : view === "perks" ? "◇" : view === "tiers" ? "♜" : view === "blindtest" ? "♪" : "≡"}</span>
-            {view === "killers" ? side === "survivor" ? "Survivants" : "Killers" : view === "constants" ? "Constantes" : view === "tiers" ? "Tiers List" : view === "blindtest" ? "BlindTest" : view === "statistics" ? "Statistique" : view === "leaderboard" ? "Classement" : `${view[0]?.toUpperCase()}${view.slice(1)}`}
+            <span aria-hidden="true">{view === "build" ? "⌘" : view === "killers" ? side === "survivor" ? "◉" : "☠" : view === "perks" ? "◇" : view === "tiers" ? "♜" : view === "blindtest" ? "♪" : view === "maps" ? "⌖" : "≡"}</span>
+            {view === "killers" ? side === "survivor" ? "Survivants" : "Killers" : view === "constants" ? "Constantes" : view === "maps" ? "Maps" : view === "tiers" ? "Tiers List" : view === "blindtest" ? "BlindTest" : view === "statistics" ? "Statistique" : view === "leaderboard" ? "Classement" : `${view[0]?.toUpperCase()}${view.slice(1)}`}
           </button>
         ))}
       </nav>

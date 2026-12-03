@@ -1,0 +1,23 @@
+/* ── Plan 2D (visualiseur public) ─────────────────────────────────────────────────────────── */
+.map-plan .map-viewer-canvas { cursor: grab; }
+.map-plan .map-viewer-canvas:active { cursor: grabbing; }
+.map-plan .map-viewer-canvas.is-measuring { cursor: crosshair; }
+.map-plan-seed { display: inline-flex; gap: 4px; align-items: center; }
+.map-plan-seed label { display: inline-flex; gap: 6px; align-items: center; color: #9aa3a9; font-size: 0.72rem; font-weight: 800; }
+.map-plan-seed input { width: 6.5ch; min-height: 32px; padding: 0 6px; border: 1px solid #343b40; border-radius: 6px; color: #f1f1ef; background: #171c20; font: inherit; font-size: 0.85rem; font-variant-numeric: tabular-nums; font-weight: 800; text-align: center; }
+.map-plan-seed input:focus-visible { border-color: #d95850; outline: 0; }
+.map-plan-seed .map-tool:disabled { opacity: 0.45; cursor: default; }
+.map-plan .map-legend > header small { color: #8d969c; font-size: 0.72rem; }
+.map-plan-heading { font-size: 0.8rem; }
+.map-plan-note { margin: 0; color: #e8d6a8; font-size: 0.76rem; line-height: 1.4; }
+.map-plan-terrain { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; color: #c8cdd0; font-size: 0.76rem; }
+.map-plan-terrain li { display: flex; gap: 8px; align-items: center; }
+.map-plan-chip { display: inline-block; width: 16px; height: 12px; flex-shrink: 0; border-radius: 3px; box-shadow: 0 0 0 1px #ffffff26; }
+.map-plan-chip.ground { background: linear-gradient(90deg, rgb(44, 56, 50), rgb(74, 86, 72)); }
+.map-plan-chip.foliage { background: rgb(47, 66, 50); }
+.map-plan-chip.upper { background: repeating-linear-gradient(45deg, rgb(120, 170, 220) 0 2px, rgb(44, 56, 50) 2px 7px); }
+.map-plan-tooltip { position: absolute; z-index: 5; display: grid; gap: 2px; max-width: 260px; padding: 6px 9px; border: 1px solid #ffffff26; border-radius: 6px; color: #eef0f1; background: #0d1114f0; font-size: 0.76rem; line-height: 1.35; pointer-events: none; }
+.map-plan-tooltip span { color: #b6bec3; }
+@media (max-width: 720px) {
+  .map-plan-seed label span { display: none; }
+}

@@ -4155,8 +4155,73 @@ button:disabled {
 .mmr-contributions dt { font-size: .875rem; color: #adbfcb; }.mmr-contributions dd { margin-top: 6px; }
 .mmr-contributions progress { width: 100%; height: 6px; accent-color: #69c7bc; }
 .survivor-mmr-details > p { color: #bdcbd3; }
-.mmr-help-dialog .survivor-mmr-explanation { font-size: 1rem; border: 0; padding: 0; }
+.mmr-help-button:hover { border-color: #bfdeed; background: #24404d; }
+.mmr-help-button:focus-visible, .mmr-help-side button:focus-visible, .mmr-help-header button:focus-visible { outline: 2px solid #dfba77; outline-offset: 2px; }
+.mmr-help-dialog { width: min(920px, calc(100vw - 32px)); max-width: none; max-height: min(88dvh, 1000px); box-sizing: border-box; padding: 0; overflow: hidden; border: 1px solid #51626e; border-radius: 16px; background: #131a1f; color: #d8e0e4; box-shadow: 0 24px 90px #0009; font-size: 1rem; font-weight: 400; line-height: 1.6; text-align: left; white-space: normal; letter-spacing: normal; text-transform: none; }
+.mmr-help-dialog[open] { display: flex; flex-direction: column; }
+.mmr-help-dialog::backdrop { background: #000b; }
+.mmr-help-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 22px 28px 14px; border-bottom: 1px solid #2c3840; }
+.mmr-help-header small { color: #9fb9c9; font-size: .8rem; letter-spacing: .08em; }
+.mmr-help-header h2 { margin: 2px 0 0; font-size: 1.6rem; line-height: 1.25; color: #eef4f7; }
+.mmr-help-header button { flex-shrink: 0; min-width: 40px; min-height: 40px; }
+.mmr-help-side { display: flex; gap: 6px; padding: 12px 28px; border-bottom: 1px solid #2c3840; background: #10161a; }
+.mmr-help-side button { min-height: 38px; padding: 6px 18px; border: 1px solid #3c4b55; border-radius: 999px; background: transparent; color: #b8c9d2; font: inherit; font-size: .9rem; cursor: pointer; }
+.mmr-help-side button:hover { border-color: #69c7bc; color: #e8f4f2; }
+.mmr-help-side button[aria-pressed="true"] { border-color: #69c7bc; background: #1d3a3b; color: #e8fbf7; font-weight: 700; }
+.mmr-help-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 8px 28px 28px; }
+.mmr-help-section { padding: 20px 0; border-bottom: 1px solid #26323a; }
+.mmr-help-section:last-child { border-bottom: 0; padding-bottom: 0; }
+.mmr-help-section h3 { margin: 0 0 12px; color: #eef4f7; font-size: 1.15rem; line-height: 1.3; }
+.mmr-help-section p { margin: 0 0 12px; color: #c7d3da; }
+.mmr-help-section ul, .mmr-help-section ol { margin: 0; padding-left: 22px; }
+.mmr-help-section li { margin: 6px 0; color: #c7d3da; }
+.mmr-help-section strong { color: #eef4f7; }
+.mmr-help-muted { color: #9fb2bd !important; font-size: .9rem; }
+.mmr-help-dialog .positive { color: #7be0b2; }.mmr-help-dialog .negative { color: #ff9393; }
+.mmr-help-summary ol { display: grid; gap: 4px; margin-bottom: 12px !important; }
+.mmr-help-summary li::marker { color: #69c7bc; font-weight: 700; }
+.mmr-help-criteria { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; padding: 0 !important; list-style: none; margin-bottom: 16px !important; }
+.mmr-help-criteria > li { margin: 0; padding: 14px; border: 1px solid #34434e; border-radius: 10px; background: #0f161a; }
+.mmr-help-criterion-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
+.mmr-help-criterion-head span { color: #8fd8cf; font-size: .875rem; font-weight: 700; }
+.mmr-help-meter { height: 6px; margin: 8px 0 10px; border-radius: 3px; background: #26323a; overflow: hidden; }
+.mmr-help-meter span { display: block; height: 100%; border-radius: inherit; background: #69c7bc; }
+.mmr-help-criteria p { margin: 0; font-size: .9rem; }
+.mmr-help-table-wrap { max-width: 100%; margin: 0 0 12px; overflow-x: auto; border: 1px solid #34434e; border-radius: 10px; }
+.mmr-help-table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+.mmr-help-table :is(th, td) { padding: 10px 14px; border-bottom: 1px solid #26323a; text-align: left; vertical-align: top; white-space: normal; }
+.mmr-help-table tbody tr:last-child :is(th, td) { border-bottom: 0; }
+.mmr-help-table thead th { background: #1a252c; color: #a7bdca; font-size: .8rem; font-weight: 600; }
+.mmr-help-table tbody th { color: #eef4f7; font-weight: 600; }
+.mmr-help-table td:last-child { white-space: nowrap; font-weight: 700; }
+.mmr-help-thresholds :is(th, td) { text-align: center; }
+.mmr-help-tag { display: block; width: fit-content; margin-top: 4px; padding: 1px 8px; border-radius: 999px; background: #3a2f4a; color: #dcc3ff; font-size: .72rem; font-style: normal; font-weight: 600; }
+.mmr-help-scenarios { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; }
+.mmr-help-scenarios > div { display: grid; align-content: space-between; gap: 8px; padding: 12px 14px; border: 1px solid #34434e; border-radius: 10px; background: #0f161a; }
+.mmr-help-scenarios span { color: #b4c4cd; font-size: .875rem; }
+.mmr-help-scenarios strong { font-size: .95rem; }
+.mmr-help-advice ol { display: grid; gap: 10px; padding: 0 !important; list-style: none; margin-bottom: 16px !important; }
+.mmr-help-advice ol > li { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 12px; margin: 0; padding: 14px; border: 1px solid #34434e; border-left: 3px solid #69c7bc; border-radius: 10px; background: #0f161a; }
+.mmr-help-advice ol > li:first-child { border-left-color: #dfba77; }
+.mmr-help-priority { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #1d3a3b; color: #e8fbf7; font-weight: 700; }
+.mmr-help-advice ol > li:first-child .mmr-help-priority { background: #4a3a1f; color: #f6deaa; }
+.mmr-help-advice-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; margin-bottom: 4px; }
+.mmr-help-advice-head span { padding: 1px 10px; border-radius: 999px; background: #1a252c; color: #8fd8cf; font-size: .8rem; font-weight: 700; white-space: nowrap; }
+.mmr-help-advice ol p { margin: 0; font-size: .95rem; }
+.mmr-help-ignored { padding: 12px 14px; border: 1px dashed #4a565e; border-radius: 10px; }
+.mmr-help-ignored ul { margin-top: 6px !important; }
+.mmr-help-ignored li { font-size: .9rem; }
+.mmr-help-ranks { display: flex; flex-wrap: wrap; gap: 10px 22px; padding: 0 !important; margin-bottom: 12px !important; list-style: none; }
+.mmr-help-ranks > li { display: flex; align-items: center; gap: 8px; margin: 0; }
+.mmr-help-ranks .mmr-rank-badge { min-width: 0; }
+.mmr-help-ranks > li > span:last-child { color: #a9b8c3; font-size: .85rem; }
 @media (max-width: 600px) {
+  .mmr-help-dialog { width: calc(100vw - 16px); max-height: calc(100dvh - 16px); border-radius: 12px; }
+  .mmr-help-header { padding: 14px 16px 10px; }.mmr-help-header h2 { font-size: 1.3rem; }
+  .mmr-help-side { padding: 10px 16px; }.mmr-help-side button { flex: 1; }
+  .mmr-help-body { padding: 4px 16px 20px; }
+  .mmr-help-advice ol > li { grid-template-columns: 1fr; gap: 8px; }
+  .mmr-help-table :is(th, td) { padding: 8px 10px; }
   .survivor-mmr-details { padding: 16px; }
   .survivor-mmr-details .mmr-contributions { grid-template-columns: 1fr; }
   .mmr-result-grid { gap: 8px; }.mmr-result-grid > div { padding: 10px; }

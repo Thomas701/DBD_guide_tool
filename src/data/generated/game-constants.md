@@ -21,11 +21,37 @@ Fiabilité : 1 = fichiers du jeu, 2 = présent dans les fichiers (usage non conf
 - Titubement maximal après une chute : 2 s (fiabilité 1)
 - Hauteur donnant le titubement maximal : 5 m (fiabilité 1)
 - Hauteur considérée comme un étage : 4 m (fiabilité 2)
+### Collisions des personnages
+- Rayon de la capsule d'un survivant : 0,45 m (fiabilité 1)
+- Demi-hauteur de la capsule d'un survivant : 0,8 m (fiabilité 1)
+- Rayon de la capsule du tueur (base) : 0,5 m (fiabilité 1)
+- Demi-hauteur de la capsule du tueur (base) : 1,03 m (fiabilité 1)
+- Hauteur de marche maximale : 0,45 m (fiabilité 4)
+- Pente maximale praticable : 44,765 ° (fiabilité 4)
+### Chutes
+- Gravité : 9,8 m/s² (fiabilité 4)
+- Part du titubement passée à l'arrêt : 25 % (fiabilité 1)
+- Temps perdu pendant un titubement (part de sa durée) : 62,5 % (fiabilité 4)
+- Hauteur de chute minimale provoquant un titubement : 1,2501 m (fiabilité 1)
 ### Tueur
 - Vitesse en transportant un survivant : 3,68 m/s (fiabilité 1)
 
 ## Tueurs
 
+### Pouvoirs (analyse des maps)
+- L'Infirmière : portée maximale d'une téléportation : 20 m (fiabilité 1)
+- L'Infirmière : portée minimale d'une téléportation : 1,5 m (fiabilité 1)
+- L'Infirmière : charges de téléportation : 2 charges (fiabilité 1)
+- L'Infirmière : recharge d'une téléportation : 3 s (fiabilité 1)
+- L'Infirmière : fatigue après téléportation : 2 s (fiabilité 1)
+- L'Infirmière : vitesse de marche (table du pouvoir) : 3,85 m/s (fiabilité 1)
+- La Chasseuse : vitesse minimale d'une hachette : 25 m/s (fiabilité 1)
+- La Chasseuse : vitesse maximale d'une hachette : 40 m/s (fiabilité 1)
+- La Chasseuse : distance d'un « tir lointain » : 24 m (fiabilité 2)
+- La Chasseuse : préparation d'un lancer : 0,9 s (fiabilité 1)
+- Le Montagnard : vitesse du sprint de tronçonneuse : 10 m/s (fiabilité 2)
+- Le Fléau : vitesse d'une ruée : 9,2 m/s (fiabilité 2)
+- Le Fléau : jetons de ruée : 5 jetons (fiabilité 2)
 ### Attaque de base
 - Récupération après coup réussi : 2,7 s (fiabilité 1)
 - Récupération après coup raté : 1,5 s (fiabilité 1)

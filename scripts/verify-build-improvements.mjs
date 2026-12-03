@@ -77,8 +77,15 @@ try {
   assert.equal(await page.locator(".leaderboard-rank .mmr-rank-copy").count(), 0);
   assert.equal(await page.locator("details.mmr-rank-legend").count(), 0);
   await page.getByRole("button", { name: "Comment fonctionne le MMR ?", exact: true }).click();
-  await page.getByRole("dialog", { name: "Comment fonctionne le MMR ?", exact: true }).waitFor();
+  const mmrHelp = page.getByRole("dialog", { name: "Comment fonctionne le MMR ?", exact: true });
+  await mmrHelp.waitFor();
+  assert.ok((await mmrHelp.boundingBox()).width >= 800, "The MMR help window must be wide on desktop");
+  assert.ok(await mmrHelp.evaluate(node => node.scrollWidth <= node.clientWidth + 1 && getComputedStyle(node).whiteSpace === "normal"), "The MMR help text must wrap");
+  await mmrHelp.getByRole("heading", { name: "Quelles actions prioriser pour obtenir un bon MMR", exact: true }).waitFor();
+  await mmrHelp.getByRole("button", { name: "Tueur", exact: true }).click();
+  await mmrHelp.getByText("Éliminer le plus de survivants possible", { exact: true }).waitFor();
   await page.keyboard.press("Escape");
+  await mmrHelp.waitFor({ state: "hidden" });
   await page.locator(".player-statistics-eye").click();
   const profile = page.locator(".public-player-dialog[open]");
   await profile.waitFor();

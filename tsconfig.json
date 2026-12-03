@@ -14,5 +14,5 @@
     "skipLibCheck": true
   },
   "include": ["src/**/*.ts", "tests/**/*.ts"],
-  "exclude": ["src/app/**/*.ts"]
+  "exclude": ["src/app/**/*.ts", "src/features/**/*.ts"]
 }
