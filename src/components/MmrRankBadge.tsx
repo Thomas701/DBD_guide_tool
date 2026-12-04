@@ -6,24 +6,55 @@ export function MmrRankBadge({ rating, ratedMatches = 0, iconOnly = false }: { r
   const provisional = rank && ratedMatches < MMR_PLACEMENT_MATCHES;
   const title = rank ? `${rank.name} · ${mmrRankRange(rank)} MMR${provisional ? ` · provisoire : ${ratedMatches}/${MMR_PLACEMENT_MATCHES} parties évaluées` : ` · ${ratedMatches} parties évaluées`}` : "Non évalué : aucune partie exploitable";
   return <span className={`mmr-rank-badge rank-${rank?.family ?? "unrated"}${rank?.division ? ` division-${rank.division}` : ""}${provisional ? " provisional" : ""}`} style={{ "--rank-color": rank?.color ?? "#929da5" } as CSSProperties} title={title} aria-label={title}>
-    <svg viewBox="0 0 64 64" aria-hidden="true" className="mmr-rank-icon" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
-      {rank?.division ? <><g transform="translate(8 0) scale(.75)" opacity={DIVISION_OPACITY[rank.division]}><RankEmblem family={rank.family} /></g><DivisionMarks division={rank.division} /></> : <RankEmblem family={rank?.family ?? null} />}
-    </svg>
+    <MmrRankIcon rank={rank} />
     {!iconOnly && <span className="mmr-rank-copy"><strong>{rank?.name ?? "Non évalué"}</strong>{provisional && <small>Provisoire</small>}</span>}
   </span>;
 }
 
-const DIVISION_OPACITY: Record<MmrDivision, number> = { 3: 0.72, 2: 0.86, 1: 1 };
+/** The icon of one rank (or of an unrated player when null), without its label. */
+export function MmrRankIcon({ rank }: { rank: MmrRank | null }) {
+  return <svg viewBox="0 0 64 64" aria-hidden="true" className="mmr-rank-icon" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
+    {rank?.division ? <DivisionIcon family={rank.family} division={rank.division} />
+      : rank?.family === "demon" ? <><path className="mmr-rank-rays" d={RAYS} fill="currentColor" fillOpacity=".16" stroke="currentColor" strokeOpacity=".5" strokeWidth=".8" /><g transform="translate(32 33) scale(.92) translate(-32 -32)"><RankEmblem family="demon" /></g></>
+      : <RankEmblem family={rank?.family ?? null} />}
+  </svg>;
+}
 
-/** III: one diamond, II: two, I: three (the highest division also gets the strongest glow, see styles.css). */
-function DivisionMarks({ division }: { division: MmrDivision }) {
-  const count = 4 - division;
-  return <g className="mmr-rank-division" fill="currentColor" stroke="#0b1013" strokeWidth="1.2">
-    {Array.from({ length: count }, (_, index) => {
-      const x = 32 + (index - (count - 1) / 2) * 12;
-      return <path key={index} d={`M${x} 50.5l5.5 6.5-5.5 6.5-5.5-6.5Z`} />;
-    })}
-  </g>;
+const point = (cx: number, cy: number, radius: number, angle: number) => `${(cx + radius * Math.cos(angle)).toFixed(2)} ${(cy + radius * Math.sin(angle)).toFixed(2)}`;
+/** Halo of rays behind the emblem of division I. */
+const RAYS = `M${Array.from({ length: 24 }, (_, index) => point(32, 33, index % 2 ? 22 : 31.5, -Math.PI / 2 + index * Math.PI / 12)).join("L")}Z`;
+/** One branch of the laurel wreath (left side; mirrored for the right side): stem and leaves along a curve. */
+function laurel(leaves: number): { stem: string; leaves: { x: number; y: number; angle: number }[] } {
+  const p0 = [25, 61], p1 = [8, 56], p2 = [6, leaves > 3 ? 24 : 34];
+  const at = (t: number) => [0, 1].map(axis => (1 - t) ** 2 * p0[axis]! + 2 * t * (1 - t) * p1[axis]! + t ** 2 * p2[axis]!) as [number, number];
+  const tangent = (t: number) => [0, 1].map(axis => 2 * (1 - t) * (p1[axis]! - p0[axis]!) + 2 * t * (p2[axis]! - p1[axis]!)) as [number, number];
+  return { stem: `M${p0.join(" ")}Q${p1.join(" ")} ${p2.join(" ")}`, leaves: Array.from({ length: leaves }, (_, index) => {
+    const t = 0.16 + index * (0.84 / leaves);
+    const [x, y] = at(t), [dx, dy] = tangent(t);
+    const angle = Math.atan2(dy, dx) * 180 / Math.PI;
+    const side = index % 2 ? 1 : -1;
+    return { x: x + side * 2.6 * -dy / Math.hypot(dx, dy), y: y + side * 2.6 * dx / Math.hypot(dx, dy), angle: angle + side * 28 };
+  }) };
+}
+const LAURELS = { 2: laurel(4), 1: laurel(7) } as const;
+
+/**
+ * The three divisions of a rank share its emblem and add ornaments as they rise:
+ * III: emblem alone, muted; II: laurel branches and a gem above; I: full wreath, crown and a halo of rays.
+ */
+function DivisionIcon({ family, division }: { family: MmrRank["family"]; division: MmrDivision }) {
+  const scale = division === 3 ? 0.86 : division === 2 ? 0.7 : 0.66;
+  const branch = division === 3 ? null : LAURELS[division];
+  return <>
+    {division === 1 && <path className="mmr-rank-rays" d={RAYS} fill="currentColor" fillOpacity=".1" stroke="currentColor" strokeOpacity=".4" strokeWidth=".8" />}
+    {branch && [false, true].map(mirrored => <g key={String(mirrored)} className="mmr-rank-laurel" transform={mirrored ? "matrix(-1 0 0 1 64 0)" : undefined}>
+      <path d={branch.stem} strokeWidth="1.8" strokeLinecap="round" />
+      {branch.leaves.map((leaf, index) => <ellipse key={index} cx={leaf.x.toFixed(2)} cy={leaf.y.toFixed(2)} rx="4.3" ry="1.9" transform={`rotate(${leaf.angle.toFixed(1)} ${leaf.x.toFixed(2)} ${leaf.y.toFixed(2)})`} fill="currentColor" stroke="none" />)}
+    </g>)}
+    <g transform={`translate(32 ${division === 3 ? 32 : 34}) scale(${scale}) translate(-32 -32)`} opacity={division === 3 ? 0.78 : 1}><RankEmblem family={family} /></g>
+    {division === 2 && <path d="M32 2.5l4.5 5.5-4.5 5.5-4.5-5.5Z" fill="currentColor" stroke="#0b1013" strokeWidth="1.2" />}
+    {division === 1 && <path d="M20.5 16 18 5l7 4.5 7-7 7 7 7-4.5-2.5 11Z" fill="currentColor" stroke="#0b1013" strokeWidth="1.3" />}
+  </>;
 }
 
 function RankEmblem({ family }: { family: MmrRank["family"] | null }) {

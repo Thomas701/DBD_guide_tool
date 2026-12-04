@@ -4111,8 +4111,9 @@ button:disabled {
 .rank-unrated .mmr-rank-icon { filter: none; opacity: .7; }
 /* Sub-ranks: III → II → I, the glow grows with the division (the diamonds are drawn in the SVG). */
 .mmr-rank-badge.division-2 .mmr-rank-icon { filter: drop-shadow(0 0 6px color-mix(in srgb, var(--rank-color), transparent 62%)); }
-.mmr-rank-badge.division-1 .mmr-rank-icon { filter: drop-shadow(0 0 4px color-mix(in srgb, var(--rank-color), transparent 45%)) drop-shadow(0 0 10px color-mix(in srgb, var(--rank-color), transparent 65%)); }
-.rank-iridescent.division-1 .mmr-rank-icon { filter: drop-shadow(2px 0 4px #64d7dc88) drop-shadow(-2px 0 4px #f080df88); }
+.mmr-rank-badge.division-1 .mmr-rank-icon { filter: drop-shadow(0 0 3px color-mix(in srgb, var(--rank-color), transparent 50%)) drop-shadow(0 0 7px color-mix(in srgb, var(--rank-color), transparent 75%)); }
+.mmr-rank-badge.division-3 .mmr-rank-icon { filter: saturate(.75) drop-shadow(0 0 4px color-mix(in srgb, var(--rank-color), transparent 85%)); }
+.rank-iridescent.division-1 .mmr-rank-icon { filter: drop-shadow(2px 0 3px #64d7dc77) drop-shadow(-2px 0 3px #f080df77); }
 .mmr-rank-family { display: grid; align-content: start; gap: 6px; }
 .mmr-rank-grid > .mmr-rank-family { justify-items: stretch; }
 .mmr-rank-family > strong { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; color: var(--rank-color); font-size: .86rem; letter-spacing: .025em; }
@@ -4245,3 +4246,28 @@ button:disabled {
 .leaderboard-refresh strong { color: #f1f4f6; font-variant-numeric: tabular-nums; }
 .leaderboard-refresh small { color: #8e9ca6; font-size: .74rem; }
 .leaderboard-refresh-ring { width: 16px; height: 16px; flex: 0 0 16px; border-radius: 50%; background: conic-gradient(#d95850 var(--progress, 0deg), #2b353b 0); -webkit-mask: radial-gradient(circle, transparent 4px, #000 4.5px); mask: radial-gradient(circle, transparent 4px, #000 4.5px); }
+/* Leaderboard: rank panel on the right (LeaderboardRankPanel), fixed to the visible box of the page. */
+.leaderboard-controls .leaderboard-refresh { margin: 0 0 0 8px; align-self: end; padding-bottom: 8px; }
+.community-page.leaderboard-page { padding-right: max(clamp(16px, 3vw, 40px), 72px); }
+.leaderboard-ranks-tab { position: fixed; z-index: 30; display: grid; justify-items: center; gap: 6px; padding: 10px 6px; border: 1px solid color-mix(in srgb, var(--rank-color), #2a343b 55%); border-right: 0; border-radius: 10px 0 0 10px; color: #e9eef1; background: #11191eef; box-shadow: -6px 6px 18px #0008; cursor: pointer; transform: translateX(12px); }
+.leaderboard-ranks-tab:hover { background: #18232a; }
+.leaderboard-ranks-tab .mmr-rank-badge { min-width: 0; }
+.leaderboard-ranks-tab .mmr-rank-icon { width: 46px; height: 46px; flex-basis: 46px; }
+.leaderboard-ranks-tab > span:last-child { writing-mode: vertical-rl; transform: rotate(180deg); font-size: .78rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+.leaderboard-ranks { position: fixed; z-index: 30; display: grid; grid-template-rows: auto minmax(0, 1fr); width: min(320px, calc(100vw - 24px)); border: 1px solid #39454d; border-radius: 12px; background: #0e1519f5; box-shadow: -10px 10px 32px #000a; backdrop-filter: blur(6px); }
+.leaderboard-ranks > header { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 12px 12px 10px 16px; border-bottom: 1px solid #2c363d; }
+.leaderboard-ranks > header > div { display: grid; gap: 3px; }
+.leaderboard-ranks > header strong { color: #f1f4f6; font-size: 1rem; }
+.leaderboard-ranks > header small { color: #a4b2bb; font-size: .76rem; line-height: 1.35; }
+.leaderboard-ranks > header button { width: 32px; height: 32px; flex: 0 0 32px; border: 1px solid #3a464e; border-radius: 8px; color: #e7ecef; background: #172127; font-size: 1.3rem; line-height: 1; cursor: pointer; }
+.leaderboard-ranks > header button:hover { background: #1f2c33; }
+.leaderboard-ranks ol { position: relative; display: grid; gap: 4px; margin: 0; padding: 10px 10px 14px; overflow-y: auto; list-style: none; overscroll-behavior: contain; }
+.leaderboard-ranks li { display: flex; align-items: center; gap: 14px; padding: 6px 12px; border: 1px solid transparent; border-radius: 10px; }
+.leaderboard-ranks li.family-start-yes:not(:first-child) { margin-top: 8px; }
+.leaderboard-ranks li.current { border-color: color-mix(in srgb, var(--rank-color), transparent 35%); background: color-mix(in srgb, var(--rank-color), transparent 88%); box-shadow: inset 4px 0 0 var(--rank-color); }
+.leaderboard-ranks li .mmr-rank-badge { min-width: 0; color: var(--rank-color); }
+.leaderboard-ranks li .mmr-rank-icon { width: 84px; height: 84px; flex-basis: 84px; }
+.leaderboard-ranks-copy { display: grid; gap: 3px; }
+.leaderboard-ranks-copy strong { color: var(--rank-color); font-size: 1rem; letter-spacing: .02em; }
+.leaderboard-ranks-copy small { color: #b4c0c8; font-size: .8rem; font-variant-numeric: tabular-nums; }
+.leaderboard-ranks-copy em { justify-self: start; margin-top: 2px; padding: 2px 8px; border-radius: 999px; color: #0c1216; background: var(--rank-color); font-size: .68rem; font-style: normal; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }

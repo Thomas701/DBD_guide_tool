@@ -41,11 +41,11 @@ Les rangs représentent des intervalles fixes, indépendants du nombre de joueur
 | Irisé | 1 200–1 599 | 1 200–1 329 / 1 330–1 469 / 1 470–1 599 | Cristal à facettes violettes |
 | Demon | 1 600+ | rang unique | Masque cornu rouge |
 
-Depuis le 4 décembre 2026, chaque rang sauf Demon se divise en trois sous-rangs, comme les grades du jeu : III à l’entrée du rang, puis II et I, le plus haut. Les bornes découpent l’intervalle du rang en tiers arrondis à 10 MMR. Le logo évolue avec le sous-rang : un, deux ou trois losanges sous l’emblème, un emblème plus lumineux et un halo plus fort en I. Les sous-rangs sont uniquement un affichage : le calcul du MMR ne change pas.
+Depuis le 4 décembre 2026, chaque rang sauf Demon se divise en trois sous-rangs, comme les grades du jeu : III à l’entrée du rang, puis II et I, le plus haut. Les bornes découpent l’intervalle du rang en tiers arrondis à 10 MMR. Le logo évolue avec le sous-rang : III montre l’emblème seul, atténué ; II l’entoure de branches de laurier et d’une gemme ; I ajoute une couronne complète de laurier, une couronne royale, un halo de rayons et une lueur plus forte. Demon reçoit l’emblème le plus grand et son propre halo. Les sous-rangs sont uniquement un affichage : le calcul du MMR ne change pas.
 
 Les entrées en Or, Irisé et Demon correspondent à des seuils personnels d’environ 64,0, 76,0 et 87,2/100. Ce sont des repères de calibration : l’arrondi et l’historique empêchent de convertir exactement une moyenne de performance en rang.
 
-Chaque emblème est un SVG original, accompagné du nom du rang ; la couleur n’est jamais le seul indicateur. La légende affiche les six rangs, leurs sous-rangs et leurs intervalles. Les valeurs viennent de `src/services/mmr-ranks.ts`, également utilisé par les profils et le classement.
+Chaque emblème est un SVG original, accompagné du nom du rang ; la couleur n’est jamais le seul indicateur. L’aide MMR affiche les six rangs, leurs sous-rangs et leurs intervalles. Dans le classement, un panneau repliable à droite liste tous les sous-rangs verticalement (Demon en haut, Cendre III en bas) avec de grandes icônes, et centre automatiquement le rang du joueur connecté dans la sélection affichée. Les valeurs viennent de `src/services/mmr-ranks.ts`, également utilisé par les profils et le classement.
 
 Sans partie exploitable, le compte est **Non évalué** : il est placé après les joueurs évalués et n’a pas de position affichée. Son éventuel 600 indique uniquement la valeur de départ. De une à neuf parties évaluées, le rang est affiché avec la mention **Provisoire** ; dix parties constituent un seuil d’affichage, pas une garantie statistique d’exactitude.
 

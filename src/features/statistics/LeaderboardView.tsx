@@ -2,11 +2,14 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from
 import { perkFor, statisticsCharacterPortrait, statisticsImage } from "./StatisticsRankings.js";
 import { RichDescription } from "../../components/RichDescription.js";
 import type { CommunityPlayer } from "../../services/community.js";
-import { cachedLeaderboard, LEADERBOARD_MODES as MODES, LEADERBOARD_REFRESH_MS, loadLeaderboard, readLeaderboardFilters, saveLeaderboardFilters, type LeaderboardResult } from "../../services/leaderboard.js";
+import { cachedLeaderboard, findLeaderboardPlayer, LEADERBOARD_MODES as MODES, LEADERBOARD_REFRESH_MS, loadLeaderboard, readLeaderboardFilters, saveLeaderboardFilters, type LeaderboardResult } from "../../services/leaderboard.js";
 import { PlayerStatisticsButton } from "../../components/PlayerStatisticsButton.js";
 import { CommunityPagination } from "../account/AdministrationView.js";
 import { MmrHelp } from "./MmrHelp.js";
-import { MmrRankBadge, MmrRankLegend } from "../../components/MmrRankBadge.js";
+import { MmrRankBadge } from "../../components/MmrRankBadge.js";
+import { LeaderboardRankPanel } from "./LeaderboardRankPanel.js";
+import { getCloudClient, getViewedUserId } from "../../services/cloud-client.js";
+import type { LeaderboardPlayer } from "../../services/community.js";
 
 export function LeaderboardView({ onInspect, descriptionOverrides = {}, perkNames = {} }: { onInspect?: ((player: CommunityPlayer) => void) | undefined; descriptionOverrides?: Record<string, string>; perkNames?: Record<string, string> }) {
   const [selectedPerk, setSelectedPerk] = useState<{ url: string; label: string | null } | null>(null);
@@ -55,18 +58,33 @@ export function LeaderboardView({ onInspect, descriptionOverrides = {}, perkName
     document.addEventListener("visibilitychange", tick);
     return () => { active = false; window.clearInterval(timer); document.removeEventListener("visibilitychange", tick); };
   }, [mode, killer, page]);
+  // The signed-in player (or the account being inspected), to center their rank in the rank panel.
+  const pageElement = useRef<HTMLElement>(null);
+  const [userId, setUserId] = useState<string | null>(getViewedUserId);
+  const [me, setMe] = useState<{ key: string; player: LeaderboardPlayer | null } | null>(null);
+  useEffect(() => {
+    if (userId) return;
+    void getCloudClient()?.auth.getSession().then(({ data }) => setUserId(data.session?.user.id ?? null)).catch(() => undefined);
+  }, [userId]);
+  const selectionKey = JSON.stringify([mode, killerMode ? killer : ""]);
+  useEffect(() => {
+    if (!userId || loading) return;
+    if (killerMode && !killer) { setMe({ key: selectionKey, player: null }); return; }
+    let active = true;
+    void findLeaderboardPlayer(filters, userId, data).then(player => { if (active) setMe({ key: selectionKey, player }); }).catch(() => { if (active) setMe({ key: selectionKey, player: null }); });
+    return () => { active = false; };
+  }, [userId, loading, data, selectionKey]);
+  const myEntry = me?.key === selectionKey ? me.player : null;
   const remaining = updatedAt === null ? null : Math.min(LEADERBOARD_REFRESH_MS / 1_000, Math.max(0, Math.ceil((updatedAt + LEADERBOARD_REFRESH_MS - now) / 1_000)));
-  return <main className="community-page" aria-label="Classement">
+  return <main ref={pageElement} className="community-page leaderboard-page" aria-label="Classement">
+    <LeaderboardRankPanel container={pageElement} player={myEntry} loading={!userId || loading || me?.key !== selectionKey} />
     {selectedPerk && <LeaderboardPerk icon={selectedPerk} descriptionOverrides={descriptionOverrides} perkNames={perkNames} onClose={() => setSelectedPerk(null)} />}
     <div className="community-filters leaderboard-controls"><label><span>Mode de jeu</span><select aria-label="Mode de jeu" value={mode} onChange={event => setFilters({ ...filters, mode: event.target.value, page: 0 })}>{MODES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
       {killerMode && <label className={!killer ? "community-killer-required" : ""}><span>Tueur</span><select aria-label="Tueur" value={killer} onChange={event => setFilters({ ...filters, killer: event.target.value, page: 0 })}><option value="">Choisir un tueur…</option>{[...new Set([...data.killers, ...(killer ? [killer] : [])])].map(name => <option key={name}>{name}</option>)}</select></label>}
-      <MmrRankLegend />
+      {!(killerMode && !killer) && <LeaderboardRefresh remaining={remaining} refreshing={refreshing} updatedAt={updatedAt} />}
     </div>
-    {killerMode ? <p className="community-note">Le MMR commence à 600 pour chaque mode et chaque tueur. Il suit la performance : survivants éliminés (déconnexions et abandons inclus) et emblèmes du tueur, comparés à un seuil qui augmente avec le MMR. Les victoires comptent trois éliminations ou plus, les défaites zéro ou une. Seules les parties archivées de cette sélection comptent.</p> : <><p className="community-note">Le MMR survivant valorise les emblèmes (convertis par paliers comme dans le jeu), l’évasion individuelle et celle des coéquipiers ; les Bloodpoints ne comptent pas. Les victoires et défaites comptent séparément les évasions et les morts. Les parties insuffisamment renseignées ne changent pas le MMR.</p></>}
-    {!(killerMode && !killer) && <LeaderboardRefresh remaining={remaining} refreshing={refreshing} updatedAt={updatedAt} />}
     {error && <p role="alert">{error}</p>}{loading ? <p role="status">Chargement du classement…</p> : <>
       {killerMode && !killer ? <p>Choisissez un tueur pour afficher son classement.</p> : <>
-        <p className="community-note">Les séries concernent les dernières parties de cette sélection. Une inversion démarre une nouvelle série à la dernière partie ; un MMR inchangé ou un match nul ou indéterminé remet la série correspondante à zéro.</p>
         <div className="community-table-scroll"><table><thead><tr><th>Position</th><th>Rang</th><th>Pseudo</th><th>Build le plus joué</th><th><span className="mmr-column-heading">MMR <MmrHelp killerMode={killerMode} /></span></th><th>MMR Streak</th><th>Win Streak</th><th>Victoires</th><th>Défaites</th><th>Statistiques</th></tr></thead>
           <tbody>{data.players.map(player => <tr key={player.user_id}><td>{player.rated_matches > 0 ? player.rank : "—"}</td><td className="leaderboard-rank"><MmrRankBadge rating={player.mmr} ratedMatches={player.rated_matches} iconOnly /></td><th scope="row"><div className="leaderboard-identity">
             {player.favorite_character && <img className="leaderboard-portrait" src={statisticsCharacterPortrait(player.favorite_character.name, player.favorite_character.image) ?? undefined} alt={player.favorite_character.name} title={player.favorite_character.name} loading="lazy" />}

@@ -43,3 +43,20 @@ export async function loadLeaderboard(filters: LeaderboardFilters, maxAge = LEAD
   try { appStorage.setItem(CACHE_KEY, JSON.stringify(Object.fromEntries(Object.entries(cache).sort((a, b) => b[1].at - a[1].at).slice(0, 20)))); } catch { /* The fetched result remains usable without a persistent cache. */ }
   return data;
 }
+
+/**
+ * The leaderboard entry of one player in a selection: on the given page when present, otherwise on the other pages
+ * (each page comes from the same cache as the table; at most 20 pages are read).
+ */
+export async function findLeaderboardPlayer(filters: LeaderboardFilters, userId: string, current: LeaderboardResult): Promise<LeaderboardPlayer | null> {
+  const found = current.players.find(player => player.user_id === userId);
+  if (found) return found;
+  const pages = Math.min(20, Math.ceil(current.total / 50));
+  for (let page = 0; page < pages; page++) {
+    if (page === filters.page) continue;
+    const result = await loadLeaderboard({ ...filters, page });
+    const player = result.players.find(item => item.user_id === userId);
+    if (player) return player;
+  }
+  return null;
+}
