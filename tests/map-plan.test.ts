@@ -10,7 +10,7 @@ import {
   colorizePlan, completeGenerators, composeData, countCategories, DEFAULT_PLAN_STYLE, defaultRules, expandSeed, multiply, planImageSize, planPosition, planYaw,
   playabilityIssues, seedObjects, seedPoints, spriteTransform, type PlanFile, type PlanSeed,
 } from "../src/services/map-plan/plan.js";
-import { findPath, heatGrid, heatPixels, pathLength, searchRoute, walkGrid } from "../src/services/map-plan/search.js";
+import { addLayout, areaMask, findPath, heatGrid, heatPixels, maskGrid, meanDistanceGrid, nearestDistances, pathLength, reachableCells, searchRoute, walkGrid } from "../src/services/map-plan/search.js";
 import { distanceMetres, fitView, pick, rotateView, scaleBar, toPlan, toScreen, zoomAt, type PlanView } from "../src/services/map-plan/view.js";
 
 const close = (actual: number, expected: number, epsilon = 1e-6) => assert.ok(Math.abs(actual - expected) < epsilon, `${actual} ≠ ${expected}`);
@@ -303,4 +303,33 @@ test("every published plan gets a hatch route", () => {
     assert.ok(stops.length > 0 && stops.length <= 24, `${id}: ${stops.length} stops`);
     assert.ok(stops.at(-1)!.cumulative >= 0.6, `${id}: coverage ${stops.at(-1)!.cumulative}`);
   }
+});
+
+test("mean distance to the nearest hook, restricted to the playable area", () => {
+  const bounds = { minX: 0, maxX: 2000, minY: 0, maxY: 2000 };
+  const area = areaMask(bounds, [[1000, 1000]], 200, 5000);
+  const field = nearestDistances(bounds, 200, area);
+  addLayout(field, bounds, [[100, 1900]]);
+  addLayout(field, bounds, [[1900, 1900]]);
+  const grid = meanDistanceGrid(field);
+  assert.equal(field.layouts, 2);
+  // Bottom-centre cell (x 1100, y 100): far from both top corners; top-centre cell (x 1100, y 1900): closer.
+  assert.ok(grid.values[9 * grid.width + 5]! > grid.values[0 * grid.width + 5]!);
+  assert.equal(grid.max, Math.max(...grid.values));
+  // Playable area: a closed room in the left half of a 160 × 160 px (12.5 cm) image, void elsewhere.
+  const size = 160;
+  const data = new Uint8ClampedArray(size * size * 4);
+  for (let y = 0; y < size; y += 1) for (let x = 0; x < 80; x += 1) {
+    const p = (y * size + x) * 4;
+    data[p] = 100; data[p + 3] = 255;
+    if (x >= 76) data[p + 1] = 100;
+  }
+  const floor = walkGrid(data, size, size, [0, 0, size, size], 4, true);
+  const reachable = reachableCells(floor, bounds, 12.5, [[500, 1000]]);
+  const masked = maskGrid(grid, floor, reachable, 4);
+  assert.ok(masked.values[9 * grid.width + 2]! > 0, "inside the room");
+  assert.equal(masked.values[9 * grid.width + 7], 0, "beyond the wall");
+  assert.ok(masked.max <= grid.max);
+  // Without the floor requirement, the void counts as walkable.
+  assert.ok(reachableCells(walkGrid(data, size, size, [0, 0, size, size]), bounds, 12.5, [[1500, 1000]]).some(Boolean));
 });

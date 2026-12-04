@@ -3,7 +3,7 @@ import { loadPlan, renderSeed, SeedImageCache, seedWalkGrid, type LoadedPlan, ty
 import { gameConstant } from "../../../data/game-constants.js";
 import { mapDisplayName, realmName, type MapEntry } from "../../../services/map-catalog.js";
 import { countCategories, DEFAULT_PLAN_STYLE, OBSTACLE_CLASSES, PLAYABILITY_RULES, seedObjects, TREE_COLOR, type PlanObject, type PlanStyle } from "../../../services/map-plan/plan.js";
-import { findPath, HEAT_STOPS, heatGrid, heatPixels, pathLength, searchRoute, type RouteStop } from "../../../services/map-plan/search.js";
+import { addLayout, areaMask, findPath, maskGrid, reachableCells, HEAT_STOPS, heatGrid, heatPixels, meanDistanceGrid, nearestDistances, pathLength, SAFE_STOPS, searchRoute, type HeatGrid, type RouteStop } from "../../../services/map-plan/search.js";
 import { distanceMetres, fitView, pick, rotateView, rotationTransform, scaleBar, toPlan, toScreen, zoomAt, type PlanView, type Rotation } from "../../../services/map-plan/view.js";
 import { CATEGORY_DEFAULT_COLORS } from "../../../services/map-viewer-settings.js";
 import "./plan.css";
@@ -35,6 +35,22 @@ interface Marker { kind: "object" | "potential"; category: string; position: rea
 
 /** Categories offered by the heat map (objects whose location varies between seeds). */
 const HEAT_CATEGORIES = ["generator", "hatch", "chest", "totem", "exitGate", "hook", "pallet"] as const;
+
+/** Heat map of the zones far from every hook (where going down leaves the most time to wiggle free). */
+const NO_HOOK = "noHook";
+
+/** Seeds sampled for the hook distance map (enough for a stable mean, computed in a few hundred ms). */
+const HOOK_SAMPLE = 400;
+
+const FLAME = <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8.7 1c.4 2.3-.6 3.5-1.7 4.7C5.9 6.9 4.6 8.2 4.6 10.4 4.6 13 6.2 15 8.4 15c2.4 0 4-1.9 4-4.5 0-1.6-.7-2.9-1.6-3.9.1 1.1-.3 2-1.1 2.5.3-2.8-.4-5.6-3-8.1Z" /></svg>;
+
+function heatCanvas(pixels: Uint8ClampedArray, width: number, height: number): HTMLCanvasElement {
+  const element = document.createElement("canvas");
+  element.width = width;
+  element.height = height;
+  element.getContext("2d")?.putImageData(new ImageData(pixels as Uint8ClampedArray<ArrayBuffer>, width, height), 0, 0);
+  return element;
+}
 
 /** Distances at which the hatch is assumed to be spotted (seen or heard), in metres. */
 const ROUTE_RADII = [8, 16, 24] as const;
@@ -157,10 +173,8 @@ function drawMarker(context: CanvasRenderingContext2D, marker: Marker, sx: numbe
 /** Drawing order: most important objects last (on top). */
 const MARKER_ORDER: Record<string, number> = { generator: 9, exitGate: 8, hatch: 8, basement: 7, hook: 6, pallet: 5, vault: 4, totem: 4, breakable: 3, chest: 2, locker: 1 };
 
-/** Marker size presets (screen pixels at the default zoom grow with the zoom). */
-const MARKER_SIZES = { small: 0.8, medium: 1.15, large: 1.8 } as const;
-type MarkerSize = keyof typeof MARKER_SIZES;
-const MARKER_SIZE_LABELS: Record<MarkerSize, string> = { small: "Petits", medium: "Moyens", large: "Grands" };
+/** Marker size factor (screen pixels at the default zoom grow with the zoom). */
+const MARKER_SCALE = { min: 0.5, max: 2.5, default: 1.15 } as const;
 
 const ROTATION_KEY = "dbd-build-tool.map-plan-rotation";
 
@@ -188,9 +202,9 @@ export function MapPlanViewer({ map, onClose }: { map: MapEntry; onClose: () => 
   const [error, setError] = useState<string | null>(null);
   const [seedIndex, setSeedIndex] = useState(0);
   const [seedDraft, setSeedDraft] = useState<string | null>(null);
-  const [playable, setPlayable] = useState(true);
-  const [showPotential, setShowPotential] = useState(false);
-  const [markerSize, setMarkerSize] = useState<MarkerSize>("medium");
+  // Categories whose potential locations (all seeds) are shown: toggled by a right click on the legend.
+  const [potentialFor, setPotentialFor] = useState<ReadonlySet<string>>(new Set());
+  const [markerScale, setMarkerScale] = useState<number>(MARKER_SCALE.default);
   const [hidden, setHidden] = useState<ReadonlySet<string>>(DEFAULT_HIDDEN);
   const [style, setStyle] = useState<PlanStyle>(DEFAULT_PLAN_STYLE);
   const [legendOpen, setLegendOpen] = useState(() => typeof window === "undefined" || window.innerWidth > 720);
@@ -255,25 +269,63 @@ export function MapPlanViewer({ map, onClose }: { map: MapEntry; onClose: () => 
     return () => { cancelled = true; };
   }, [loaded, seed, seedIndex, style, cache]);
 
-  const objects = useMemo<PlanObject[]>(() => (plan && seed ? seedObjects(plan, seed, { playable }) : []), [plan, seed, playable]);
+  // The generators added by the tool are always shown: every seed is played with 7 generators.
+  const objects = useMemo<PlanObject[]>(() => (plan && seed ? seedObjects(plan, seed, { playable: true }) : []), [plan, seed]);
   const counts = useMemo(() => countCategories(objects, plan ?? undefined), [objects, plan]);
-  // Heat map of the chosen category: one pixel per metre, drawn under the markers with the plan's transform.
+
+  // Mean distance to the nearest hook over sampled seeds, computed in small batches (the page stays responsive).
+  const [hookField, setHookField] = useState<{ planId: string; grid: HeatGrid; seeds: number } | null>(null);
+  const [hookProgress, setHookProgress] = useState(0);
+  useEffect(() => {
+    if (!plan || heat !== NO_HOOK || hookField?.planId === plan.mapId) return;
+    const cell = 200;
+    const area = areaMask(plan.bounds, Object.values(plan.summary.potential).flat().map((point) => [point.p[0], point.p[1]] as const), cell, 2000);
+    const field = nearestDistances(plan.bounds, cell, area);
+    const step = Math.max(1, Math.floor(plan.seeds.length / HOOK_SAMPLE));
+    const indices = plan.seeds.map((_, index) => index).filter((index) => index % step === 0);
+    let position = 0;
+    let timer = 0;
+    const batch = () => {
+      const end = Math.min(indices.length, position + 25);
+      for (; position < end; position += 1) {
+        const hooks = seedObjects(plan, plan.seeds[indices[position]!]!).filter((object) => object.category === "hook").map((object) => [object.position[0], object.position[1]] as const);
+        addLayout(field, plan.bounds, hooks);
+      }
+      setHookProgress(position / indices.length);
+      if (position < indices.length) timer = window.setTimeout(batch, 0);
+      else setHookField({ planId: plan.mapId, grid: meanDistanceGrid(field), seeds: field.layouts });
+    };
+    timer = window.setTimeout(batch, 0);
+    return () => window.clearTimeout(timer);
+  }, [plan, heat, hookField]);
+
+  // Walkable cells of the seed shown: legs of the hatch route; with a floor only: playable area of the hook map.
+  const walk = useMemo(() => (loaded && seed && route ? seedWalkGrid(loaded, seed) : null), [loaded, seed, route]);
+  const floorGrid = useMemo(() => (loaded && seed && heat === NO_HOOK ? seedWalkGrid(loaded, seed, true) : null), [loaded, seed, heat]);
+
+  // Heat map: frequency of a category (1 m cells), or distance to the nearest hook (2 m cells), drawn under the
+  // markers with the plan's transform.
   const heatImage = useMemo(() => {
     if (!plan || !heat) return null;
+    if (heat === NO_HOOK) {
+      if (hookField?.planId !== plan.mapId) return null;
+      // Only the playable area of the seed shown: walk cells reachable from the survivors' spawn points.
+      let grid = hookField.grid;
+      if (floorGrid) {
+        const spawns = (plan.summary.potential.survivorSpawn ?? []).map((point) => [point.p[0], point.p[1]] as const);
+        const reachable = reachableCells(floorGrid, plan.bounds, plan.resolution, spawns);
+        grid = maskGrid(grid, floorGrid, reachable, Math.round(grid.cell / (floorGrid.cell * plan.resolution)));
+      }
+      return { element: heatCanvas(heatPixels(grid, 1.6, SAFE_STOPS, 0.15), grid.width, grid.height), cell: grid.cell, best: grid.max, count: hookField.seeds, total: plan.seeds.length };
+    }
     const points = plan.summary.potential[heat] ?? [];
     const grid = heatGrid(plan.bounds, points);
-    const pixels = heatPixels(grid);
-    const element = document.createElement("canvas");
-    element.width = grid.width;
-    element.height = grid.height;
-    element.getContext("2d")?.putImageData(new ImageData(pixels as Uint8ClampedArray<ArrayBuffer>, grid.width, grid.height), 0, 0);
     const best = points.reduce((max, point) => Math.max(max, point.f), 0);
-    return { element, cell: grid.cell, best, count: points.filter((point) => point.f > 0).length, total: points.length };
-  }, [plan, heat]);
+    return { element: heatCanvas(heatPixels(grid), grid.width, grid.height), cell: grid.cell, best, count: points.filter((point) => point.f > 0).length, total: points.length };
+  }, [plan, heat, hookField, floorGrid]);
 
   // Advised hatch route: its stops hold for every seed; the walking legs follow the layout of the seed shown.
   const routeStops = useMemo<RouteStop[]>(() => (plan && route ? searchRoute(plan.summary.potential.hatch ?? [], routeRadius * 100) : []), [plan, route, routeRadius]);
-  const walk = useMemo(() => (loaded && seed && route ? seedWalkGrid(loaded, seed) : null), [loaded, seed, route]);
   const routeLegs = useMemo(() => {
     if (!plan || !walk || routeStops.length < 2) return [];
     const legs: Array<Array<[number, number]>> = [];
@@ -288,30 +340,24 @@ export function MapPlanViewer({ map, onClose }: { map: MapEntry; onClose: () => 
   const markers = useMemo<Marker[]>(() => {
     if (!plan) return [];
     const list: Marker[] = [];
-    // Potential locations whose share is written next to them: the heat map's category, the hatch on its route.
-    const labelled = new Set<string>(heat ? [heat] : []);
-    // On the route, the hatch's locations are shown without their share (the stops carry the probabilities).
-    const shown = new Set<string>([...labelled, ...(route ? ["hatch"] : [])]);
-    if (showPotential) {
-      for (const [category, points] of Object.entries(plan.summary.potential)) {
-        if (hidden.has(category) && !shown.has(category)) continue;
-        for (const point of points) list.push({ kind: "potential", category, position: point.p, yaw: 0, frequency: point.f, label: labelled.has(category) });
-      }
-    } else {
-      for (const category of shown) {
-        for (const point of plan.summary.potential[category] ?? []) list.push({ kind: "potential", category, position: point.p, yaw: 0, frequency: point.f, label: labelled.has(category) });
-      }
-      for (const category of ["survivorSpawn", "killerSpawn"]) {
-        if (hidden.has(category)) continue;
-        for (const point of plan.summary.potential[category] ?? []) list.push({ kind: "potential", category, position: point.p, yaw: 0, frequency: point.f });
-      }
+    // Potential locations whose share is written next to them: the heat map's category.
+    const labelled = new Set<string>(heat && heat !== NO_HOOK ? [heat] : []);
+    // Shown: the heat map's category, the hatch on its route (without shares: the stops carry the probabilities),
+    // the categories chosen with a right click and the spawn points (only potential locations).
+    const shown = new Set<string>([
+      ...labelled,
+      ...(route ? ["hatch"] : []),
+      ...[...potentialFor, "survivorSpawn", "killerSpawn"].filter((category) => !hidden.has(category)),
+    ]);
+    for (const category of shown) {
+      for (const point of plan.summary.potential[category] ?? []) list.push({ kind: "potential", category, position: point.p, yaw: 0, frequency: point.f, label: labelled.has(category) });
     }
     // Potential locations first (under the objects), the most frequent on top.
     list.sort((a, b) => (a.frequency ?? 0) - (b.frequency ?? 0));
     const visible = objects.filter((object) => !hidden.has(object.category)).sort((a, b) => (MARKER_ORDER[a.category] ?? 0) - (MARKER_ORDER[b.category] ?? 0));
     for (const object of visible) list.push({ kind: "object", category: object.category, position: object.position, yaw: object.yaw, added: object.added });
     return list;
-  }, [plan, objects, showPotential, hidden, heat, route]);
+  }, [plan, objects, potentialFor, hidden, heat, route]);
 
   const draw = useCallback(() => {
     const element = canvas.current;
@@ -367,7 +413,7 @@ export function MapPlanViewer({ map, onClose }: { map: MapEntry; onClose: () => 
     for (let x = -plan.grid.width / 2; x <= plan.grid.width / 2; x += 1) line(x * tile, halfHeight, x * tile, -halfHeight);
     for (let y = -plan.grid.height / 2; y <= plan.grid.height / 2; y += 1) line(-halfWidth, y * tile, halfWidth, y * tile);
     context.stroke();
-    const size = MARKER_SIZES[markerSize] * Math.max(9, Math.min(22, 7 + current.scale * 3.5));
+    const size = markerScale * Math.max(9, Math.min(22, 7 + current.scale * 3.5));
     // Hatch route: spotting zones, then the walking legs (dark halo, light line, arrows).
     if (routeStops.length) {
       context.save();
@@ -499,7 +545,7 @@ export function MapPlanViewer({ map, onClose }: { map: MapEntry; onClose: () => 
     context.font = "700 11px system-ui, sans-serif";
     context.fillText(`${bar.metres} m`, 4, -6);
     context.restore();
-  }, [plan, image, markers, measure, markerSize, rotation, heatImage, route, routeStops, routeLegs, routeRadius]);
+  }, [plan, image, markers, measure, markerScale, rotation, heatImage, route, routeStops, routeLegs, routeRadius]);
 
   useEffect(() => { drawRef.current = draw; scheduleDraw(); }, [draw, scheduleDraw]);
 
@@ -641,7 +687,16 @@ export function MapPlanViewer({ map, onClose }: { map: MapEntry; onClose: () => 
 
   const added = seed?.add?.length ?? 0;
   const gameColors = Boolean(loaded?.atlas.colors && style.colors);
-  const issues = playable ? seed?.issues ?? [] : [];
+  const issues = seed?.issues ?? [];
+  const togglePotential = (id: string) => {
+    setPotentialFor((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+    // Showing a category's locations also shows the category.
+    if (!potentialFor.has(id)) setHidden((current) => { const next = new Set(current); next.delete(id); return next; });
+  };
 
   return <main className="map-viewer map-plan">
     <div className="map-viewer-stage" ref={stage}>
@@ -717,47 +772,49 @@ export function MapPlanViewer({ map, onClose }: { map: MapEntry; onClose: () => 
                   <button type="button" onClick={() => setHidden(new Set())}>Tout afficher</button>
                   <button type="button" onClick={() => setHidden(new Set(CATEGORIES.map((category) => category.id)))}>Tout masquer</button>
                 </div>
+                <label className="map-plan-scale">
+                  <span>Taille des repères</span>
+                  <input type="range" min={MARKER_SCALE.min} max={MARKER_SCALE.max} step={0.05} value={markerScale} onChange={(event) => setMarkerScale(Number(event.target.value))} />
+                </label>
+                <p className="map-legend-note">Clic droit sur un élément : ses emplacements possibles sur toutes les graines (pointillés, survolez-les pour leur fréquence). <span className="map-plan-flame-inline">{FLAME}</span> : carte de chaleur.</p>
                 <ul>
-                  {CATEGORIES.filter((category) => category.potentialOnly || counts[category.id] || plan.summary.potential[category.id]?.length).map((category) => <li key={category.id} className={hidden.has(category.id) ? "is-hidden" : undefined}>
-                    <label>
-                      <input type="checkbox" checked={!hidden.has(category.id)} onChange={() => toggleCategory(category.id)} />
-                      {category.shape === "ring" ? <span className="map-plan-cross" style={{ color: CATEGORY_DEFAULT_COLORS[category.id] }} aria-hidden="true">✕</span> : <span className={`map-swatch${category.shape === "diamond" ? " diamond" : ""}`} style={{ background: CATEGORY_DEFAULT_COLORS[category.id] }} />}
-                      <span className="map-legend-label">{category.label}</span>
-                      <span className="map-legend-count" title={category.potentialOnly ? "Emplacements possibles sur l'ensemble des graines" : "Dans cette graine / emplacements possibles sur l'ensemble des graines"}>
-                        {category.potentialOnly ? plan.summary.potential[category.id]?.length ?? 0 : `${counts[category.id] ?? 0}${plan.summary.potential[category.id] ? ` / ${plan.summary.potential[category.id]!.length}` : ""}`}
-                      </span>
-                    </label>
-                  </li>)}
+                  {CATEGORIES.filter((category) => category.potentialOnly || counts[category.id] || plan.summary.potential[category.id]?.length).map((category) => {
+                    const canShowPotential = !category.potentialOnly && Boolean(plan.summary.potential[category.id]?.length);
+                    const canHeat = (HEAT_CATEGORIES as readonly string[]).includes(category.id) && Boolean(plan.summary.potential[category.id]?.some((point) => point.f > 0));
+                    return <li key={category.id} className={[hidden.has(category.id) ? "is-hidden" : "", potentialFor.has(category.id) ? "has-potential" : ""].filter(Boolean).join(" ") || undefined}>
+                      <label
+                        title={canShowPotential ? "Clic droit : afficher ou masquer ses emplacements possibles (toutes graines)" : undefined}
+                        onContextMenu={(event) => { if (!canShowPotential) return; event.preventDefault(); togglePotential(category.id); }}
+                      >
+                        <input type="checkbox" checked={!hidden.has(category.id)} onChange={() => toggleCategory(category.id)} />
+                        {category.shape === "ring" ? <span className="map-plan-cross" style={{ color: CATEGORY_DEFAULT_COLORS[category.id] }} aria-hidden="true">✕</span> : <span className={`map-swatch${category.shape === "diamond" ? " diamond" : ""}`} style={{ background: CATEGORY_DEFAULT_COLORS[category.id] }} />}
+                        <span className="map-legend-label">{category.label}{potentialFor.has(category.id) ? <small className="map-plan-potential-tag">possibles</small> : null}</span>
+                        <span className="map-legend-count" title={category.potentialOnly ? "Emplacements possibles sur l'ensemble des graines" : "Dans cette graine / emplacements possibles sur l'ensemble des graines"}>
+                          {category.potentialOnly ? plan.summary.potential[category.id]?.length ?? 0 : `${counts[category.id] ?? 0}${plan.summary.potential[category.id] ? ` / ${plan.summary.potential[category.id]!.length}` : ""}`}
+                        </span>
+                      </label>
+                      {canHeat
+                        ? <button type="button" className="map-legend-heat" aria-pressed={heat === category.id} aria-label={`Carte de chaleur : ${category.label}`} title={`Carte de chaleur : ${category.label}`} onClick={() => setHeat(heat === category.id ? "" : category.id)}>{FLAME}</button>
+                        : <span className="map-legend-heat-spacer" aria-hidden="true" />}
+                    </li>;
+                  })}
                 </ul>
-              </section>
-              <section className="map-legend-section">
-                <div className="map-plan-sizes" role="group" aria-label="Taille des repères">
-                  <span>Repères</span>
-                  <div className="map-segmented">
-                    {(Object.keys(MARKER_SIZES) as MarkerSize[]).map((size) => <button key={size} type="button" aria-pressed={markerSize === size} onClick={() => setMarkerSize(size)}>{MARKER_SIZE_LABELS[size]}</button>)}
-                  </div>
-                </div>
-                <label className="map-switch"><input type="checkbox" checked={showPotential} onChange={(event) => setShowPotential(event.target.checked)} /> Emplacements possibles (toutes graines)</label>
-                {showPotential ? <p className="map-legend-note"><span className="map-plan-potential-chip" aria-hidden="true" /> Contour pointillé : emplacement possible. Survolez-le (ou touchez-le) pour voir dans quelle part des graines il est occupé.</p> : null}
-                <label className="map-switch"><input type="checkbox" checked={playable} onChange={(event) => setPlayable(event.target.checked)} /> Version jouable (7 générateurs)</label>
-                {added ? <p className="map-plan-note">{playable
-                  ? `La génération reproduite a placé ${seed!.g} générateurs : ${added} ajouté${added > 1 ? "s" : ""} par l'outil (contour pointillé), aux emplacements libres les plus éloignés des autres.`
-                  : `La génération reproduite n'a placé que ${seed!.g} générateurs (le jeu en place 7).`}</p> : null}
+                {added ? <p className="map-plan-note">{`La génération reproduite a placé ${seed!.g} générateurs : ${added} ajouté${added > 1 ? "s" : ""} par l'outil (contour pointillé), aux emplacements libres les plus éloignés des autres.`}</p> : null}
                 {issues.map((issue) => <p key={issue} className="map-warning" role="note">{PLAYABILITY_RULES[issue] ?? issue}</p>)}
               </section>
+              {heat && heat !== NO_HOOK ? <section className="map-legend-section">
+                <strong className="map-plan-heading">Carte de chaleur · {CATEGORY_BY_ID.get(heat)?.label ?? heat}</strong>
+                <div className="map-plan-heat-scale" style={{ background: gradient(HEAT_STOPS) }} aria-hidden="true" />
+                <div className="map-plan-heat-labels"><span>Rarement</span><span>Le plus souvent</span></div>
+                {heatImage ? <p className="map-legend-note">Où se trouve le plus souvent {heatLabel(heat)} sur les {plan.summary.seeds} graines : plus la zone est rouge, plus elle en reçoit souvent ; sans couleur, presque jamais. Chaque emplacement possible affiche la part des graines où il est occupé (le plus fréquent : {formatShare(heatImage.best)} ; {heatImage.count} emplacements utilisés sur {heatImage.total}).</p> : null}
+              </section> : null}
               <section className="map-legend-section">
-                <strong className="map-plan-heading">Carte de chaleur</strong>
-                <label className="map-plan-select">
-                  <span>Objet</span>
-                  <select value={heat} onChange={(event) => setHeat(event.target.value)}>
-                    <option value="">Aucune</option>
-                    {HEAT_CATEGORIES.filter((id) => plan.summary.potential[id]?.some((point) => point.f > 0)).map((id) => <option key={id} value={id}>{CATEGORY_BY_ID.get(id)?.label ?? id}</option>)}
-                  </select>
-                </label>
-                {heat && heatImage ? <>
-                  <div className="map-plan-heat-scale" style={{ background: `linear-gradient(90deg, ${HEAT_STOPS.map(([t, r, g, b, a]) => `rgba(${r},${g},${b},${Math.max(0.15, a / 255)}) ${t * 100}%`).join(", ")})` }} aria-hidden="true" />
-                  <div className="map-plan-heat-labels"><span>Rarement</span><span>Le plus souvent</span></div>
-                  <p className="map-legend-note">Où se trouve le plus souvent {heatLabel(heat)} sur les {plan.summary.seeds} graines : plus la zone est rouge, plus elle en reçoit souvent ; sans couleur, presque jamais. Chaque emplacement possible affiche la part des graines où il est occupé (le plus fréquent : {formatShare(heatImage.best)} ; {heatImage.count} emplacements utilisés sur {heatImage.total}).</p>
+                <strong className="map-plan-heading">Où tomber</strong>
+                <label className="map-switch"><input type="checkbox" checked={heat === NO_HOOK} onChange={(event) => setHeat(event.target.checked ? NO_HOOK : "")} /> Meilleurs endroits où tomber (loin des crochets)</label>
+                {heat === NO_HOOK ? <>
+                  <div className="map-plan-heat-scale" style={{ background: gradient(SAFE_STOPS) }} aria-hidden="true" />
+                  <div className="map-plan-heat-labels"><span>Crochet proche</span><span>Crochet le plus loin</span></div>
+                  {heatImage ? <p className="map-legend-note">Distance moyenne jusqu'au crochet le plus proche, à vol d'oiseau, sur {heatImage.count} graines : plus la zone est verte, plus le tueur doit vous porter loin (jusqu'à {Math.round(heatImage.best)} m en moyenne ici). Il vous porte à {formatNumber(gameConstant("killer.carry_speed"))} m/s et vous vous libérez après {gameConstant("hook.wiggle_time")} s de lutte, soit environ {Math.round(gameConstant("killer.carry_speed") * gameConstant("hook.wiggle_time"))} m de transport : tomber loin des crochets vous laisse le plus de chances de vous dégager. Les murs rallongent encore le trajet réel.</p> : <p className="map-legend-note">Calcul des distances aux crochets… {Math.round(hookProgress * 100)} %</p>}
                 </> : null}
               </section>
               {plan.summary.potential.hatch?.length ? <section className="map-legend-section">
@@ -776,7 +833,7 @@ export function MapPlanViewer({ map, onClose }: { map: MapEntry; onClose: () => 
               </section> : null}
               <section className="map-legend-section">
                 <strong className="map-plan-heading">Terrain</strong>
-                {gameColors ? <p className="map-legend-note">Sol et objets aux couleurs de la map (teinte moyenne de chaque matériau, vue de dessus sous 2 m : toits et feuillages hauts retirés). Les murs et obstacles hauts sont éclaircis et soulignés d'une ombre.</p> : <ul className="map-plan-terrain">
+                {gameColors ? null : <ul className="map-plan-terrain">
                   <li><span className="map-plan-chip ground" /> Sol (plus clair = plus haut)</li>
                   {OBSTACLE_CLASSES.map((item) => <li key={item.id}><span className="map-plan-chip" style={{ background: `rgb(${item.color.join(",")})` }} /> {item.label}</li>)}
                   <li><span className="map-plan-chip" style={{ background: `rgb(${TREE_COLOR.join(",")})` }} /> Arbre</li>
@@ -788,10 +845,6 @@ export function MapPlanViewer({ map, onClose }: { map: MapEntry; onClose: () => 
                 {gameColors ? null : <label className="map-switch"><input type="checkbox" checked={style.foliage} onChange={(event) => setStyle({ ...style, foliage: event.target.checked })} /> Feuillage</label>}
                 <label className="map-switch"><input type="checkbox" checked={style.upperFloors} onChange={(event) => setStyle({ ...style, upperFloors: event.target.checked })} /> Étages supérieurs</label>
               </section>
-              <section className="map-legend-section">
-                <p className="map-legend-note">{plan.notice} Les objets sont placés comme dans la génération reproduite ; la disposition exacte d'une partie peut différer.</p>
-                <p className="map-legend-note">Molette ou pincement : zoom · glisser : déplacer · ← → : graine précédente / suivante · R : au hasard · [ ] : pivoter de 90°.</p>
-              </section>
             </>}
           </aside>
           <button type="button" className="map-legend-tab" aria-expanded={legendOpen} aria-label={legendOpen ? "Masquer la légende" : "Afficher la légende"} title={legendOpen ? "Masquer la légende" : "Afficher la légende"} onClick={() => setLegendOpen(!legendOpen)}>{legendOpen ? "‹" : "›"}</button>
@@ -799,6 +852,15 @@ export function MapPlanViewer({ map, onClose }: { map: MapEntry; onClose: () => 
       </div>
     </div>
   </main>;
+}
+
+/** CSS gradient of a heat colour ramp (faint stops kept visible). */
+function gradient(stops: ReadonlyArray<readonly [number, number, number, number, number]>): string {
+  return `linear-gradient(90deg, ${stops.map(([t, r, g, b, a]) => `rgba(${r},${g},${b},${Math.max(0.15, a / 255)}) ${t * 100}%`).join(", ")})`;
+}
+
+function formatNumber(value: number): string {
+  return value.toLocaleString("fr-FR", { maximumFractionDigits: 2 });
 }
 
 /** "un générateur", "la trappe"… for the heat map's note. */

@@ -24,9 +24,16 @@
   .map-plan-seed label span { display: none; }
 }
 .map-plan-cross { display: inline-grid; width: 14px; height: 14px; flex-shrink: 0; place-items: center; font-size: 0.85rem; font-weight: 900; line-height: 1; text-shadow: 0 0 2px #000, 0 0 2px #000; }
-.map-plan-potential-chip { display: inline-block; width: 11px; height: 11px; margin-right: 4px; vertical-align: -1px; border: 2px dashed #ffd23f; border-radius: 2px; background: #ffd23f55; }
-.map-plan-select { display: flex; gap: 8px; align-items: center; justify-content: space-between; color: #c8cdd0; font-size: 0.8rem; }
-.map-plan-select select { min-height: 30px; flex: 1; max-width: 14rem; padding: 0 6px; border: 1px solid #343b40; border-radius: 6px; color: #f1f1ef; background: #171c20; font: inherit; font-size: 0.8rem; }
-.map-plan-select select:focus-visible { border-color: #d95850; outline: 0; }
 .map-plan-heat-scale { height: 10px; border-radius: 5px; box-shadow: 0 0 0 1px #ffffff26; }
 .map-plan-heat-labels { display: flex; justify-content: space-between; margin-top: -4px; color: #9aa3a9; font-size: 0.7rem; font-weight: 700; }
+.map-plan .map-legend li { gap: 2px; }
+.map-legend-heat { display: grid; width: 26px; height: 26px; flex-shrink: 0; padding: 0; place-items: center; border: 0; border-radius: 6px; color: #7a848b; background: transparent; cursor: pointer; }
+.map-legend-heat svg, .map-plan-flame-inline svg { width: 15px; height: 15px; fill: currentColor; }
+.map-legend-heat:hover { color: #c9cfd3; background: #ffffff0f; }
+.map-legend-heat[aria-pressed="true"] { color: #ff8a2a; background: #ff8a2a22; }
+.map-legend-heat:focus-visible { outline: 2px solid #d95850; outline-offset: 1px; }
+.map-legend-heat-spacer { width: 26px; flex-shrink: 0; }
+.map-plan-flame-inline { display: inline-block; color: #ff8a2a; vertical-align: -2px; }
+.map-plan-potential-tag { margin-left: 6px; padding: 0 4px; border: 1px dashed #c8cdd0; border-radius: 4px; color: #c8cdd0; font-size: 0.66rem; font-weight: 700; }
+.map-plan-scale { display: flex; gap: 10px; align-items: center; justify-content: space-between; color: #c8cdd0; font-size: 0.8rem; }
+.map-plan-scale input { flex: 1; max-width: 9.5rem; accent-color: #d95850; }

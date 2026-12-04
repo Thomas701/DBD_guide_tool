@@ -2,7 +2,7 @@ import { lazy, Suspense, useDeferredValue, useEffect, useMemo, useRef, useState 
 import { mapAssetsBaseUrl, mapThumbnailUrl } from "../../app/map-viewer/assets.js";
 import {
   DEFAULT_MAP_FILTERS, filterMaps, formatMetres, LAYOUT_LABELS, mapDisplayName, mapPerimeter, realmName, realms, SORT_LABELS, STATUS_LABELS,
-  variantLabel, variantStatGroups, variantWarnings, type MapEntry, type MapFilters, type MapSort, type MapsManifest, type MapVariant,
+  variantLabel, variantStatGroups, type MapEntry, type MapFilters, type MapSort, type MapsManifest, type MapVariant,
 } from "../../services/map-catalog.js";
 import "./maps.css";
 
@@ -126,8 +126,8 @@ function MapCard({ map, all, onOpen }: { map: MapEntry; all: readonly MapEntry[]
 
 function MapPreview({ map, all, assetsAvailable, onClose, onExplore, onPlan }: { map: MapEntry; all: readonly MapEntry[]; assetsAvailable: boolean; onClose: () => void; onExplore: (variant: MapVariant) => void; onPlan: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const [seed, setSeed] = useState(map.variants[0]?.seed ?? null);
-  const variant = map.variants.find((item) => item.seed === seed) ?? map.variants[0] ?? null;
+  // Figures of the first converted variant (one generation among many: no seed is offered here).
+  const variant = map.variants[0] ?? null;
   const version = variantLabel(map, all);
 
   useEffect(() => {
@@ -144,6 +144,10 @@ function MapPreview({ map, all, assetsAvailable, onClose, onExplore, onPlan }: {
         <h2 id="map-preview-title">{mapDisplayName(map)}{version ? <small> · {version}</small> : null}</h2>
         {map.name.en ? <p lang="en">{map.name.en} <code>{map.id}</code></p> : null}
       </div>
+      <div className="map-preview-actions">
+        <button type="button" className="primary-button" disabled={!map.plan} title={!map.plan ? "Plan 2D pas encore publié pour cette map" : undefined} onClick={onPlan}>Voir le plan 2D</button>
+        {assetsAvailable ? <button type="button" className="map-tool" disabled={!variant} onClick={() => variant && onExplore(variant)}>Explorer en 3D</button> : null}
+      </div>
       <button type="button" className="map-icon-button" onClick={onClose} aria-label="Fermer">✕</button>
     </header>
     <div className="map-preview-body">
@@ -151,12 +155,6 @@ function MapPreview({ map, all, assetsAvailable, onClose, onExplore, onPlan }: {
         <MapThumbnail map={map} className="map-preview-image" />
         <div className="map-preview-info">
           {map.variants.length === 0 ? <p className="maps-empty">{map.status === "no-level-package" ? "Cette map n'a pas de niveau procédural dans les fichiers du jeu (map retirée, événement ou contenu à venir)." : "Cette map n'a pas encore été convertie. Lancez scripts/maps/build-all.mjs pour la préparer."}</p> : <>
-            <label className="map-variant-select"><span>Variante (graine de génération)</span>
-              <select value={variant?.seed ?? ""} onChange={(event) => setSeed(Number(event.target.value))}>
-                {map.variants.map((item) => <option key={item.seed} value={item.seed}>Graine {item.seed}</option>)}
-              </select>
-            </label>
-            {map.plan ? <p className="map-plan-summary">Plan 2D : <strong>{map.plan.seeds} graines</strong> pré-générées, toutes jouables{map.plan.playableBefore < map.plan.playableAfter ? ` (${map.plan.playableAfter - map.plan.playableBefore} complétées par l'outil pour atteindre 7 générateurs)` : ""} · {map.plan.potential.generator ?? 0} emplacements de générateur possibles.</p> : null}
             {variant ? <>
               <dl className="map-key-figures">
                 <div><dt>Périmètre</dt><dd>{formatMetres(variant.stats.dimensions?.perimeter)}</dd></div>
@@ -165,7 +163,6 @@ function MapPreview({ map, all, assetsAvailable, onClose, onExplore, onPlan }: {
                 <div><dt>Palettes</dt><dd>{variant.stats.counts.pallet ?? 0}</dd></div>
                 <div><dt>Niveaux</dt><dd>{variant.levels.length}</dd></div>
               </dl>
-              {variantWarnings(variant.stats).map((warning) => <p key={warning} className="map-warning" role="note">{warning}</p>)}
             </> : null}
           </>}
         </div>
@@ -177,10 +174,5 @@ function MapPreview({ map, all, assetsAvailable, onClose, onExplore, onPlan }: {
         </table>)}
       </div> : null}
     </div>
-    <footer>
-      <button type="button" className="secondary-button" onClick={onClose}>Fermer</button>
-      {assetsAvailable ? <button type="button" className={map.plan ? "secondary-button" : "primary-button"} disabled={!variant} onClick={() => variant && onExplore(variant)}>Explorer en 3D</button> : null}
-      <button type="button" className="primary-button" disabled={!map.plan} title={!map.plan ? "Plan 2D pas encore publié pour cette map" : undefined} onClick={onPlan}>Voir le plan 2D</button>
-    </footer>
   </dialog>;
 }

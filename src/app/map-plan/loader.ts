@@ -74,10 +74,13 @@ export function renderSeed(loaded: LoadedPlan, seed: PlanSeed, style: PlanStyle)
   return canvas;
 }
 
-/** Walkable cells of a seed (for the walking paths of the search route): its layout without the colours. */
-export function seedWalkGrid(loaded: LoadedPlan, seed: PlanSeed): WalkGrid {
+/**
+ * Walkable cells of a seed (walking paths of the search route; with `requireFloor`, only cells with a floor: the
+ * playable area): its layout without the colours.
+ */
+export function seedWalkGrid(loaded: LoadedPlan, seed: PlanSeed, requireFloor = false): WalkGrid {
   const composed = composeData(loaded.plan, { data: loaded.atlas.data, width: loaded.atlas.width }, seed);
-  return walkGrid(composed.data, composed.width, composed.height, gridRect(loaded.plan));
+  return walkGrid(composed.data, composed.width, composed.height, gridRect(loaded.plan), 4, requireFloor);
 }
 
 /** Last rendered seeds (a few MB each at most). */

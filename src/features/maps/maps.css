@@ -43,7 +43,10 @@
 .map-preview { width: min(1120px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 0; overflow: auto; border: 1px solid #343b40; border-radius: 10px; color: var(--text-primary); background: #101316; }
 .map-preview::backdrop { background: #000a; backdrop-filter: blur(3px); }
 .map-preview > header, .map-preview > footer { display: flex; justify-content: space-between; gap: 16px; align-items: start; padding: 18px 20px; }
-.map-preview > header { border-bottom: 1px solid #262c31; }
+.map-preview > header { align-items: center; border-bottom: 1px solid #262c31; }
+.map-preview > header > div:first-child { flex: 1; min-width: 0; }
+.map-preview-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: end; }
+.map-preview > header .map-icon-button { align-self: start; }
 .map-preview > footer { justify-content: end; align-items: center; border-top: 1px solid #262c31; }
 .map-preview h2 { margin: 2px 0 4px; font-size: 1.6rem; }
 .map-preview header p { margin: 0; color: #8d969c; }

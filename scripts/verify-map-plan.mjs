@@ -1,6 +1,7 @@
 /**
  * Browser check of the public 2D plan viewer (« Maps » → « Voir le plan 2D »): loading, seed change (keyboard,
- * input, random), drawn pixels, categories, potential locations, playable completion, measure tool, mobile layout.
+ * input, random), drawn pixels, categories, potential locations (right click), heat maps (flames, far from the hooks),
+ * playable completion, marker size, measure tool, mobile layout.
  *
  *   npm run test:map-plan [-- --screenshots <directory>]
  *
@@ -47,7 +48,10 @@ try {
   await page.locator(".map-card").first().click();
   const preview = page.getByRole("dialog");
   await preview.waitFor();
-  assert.match(await preview.innerText(), /graines/);
+  // Preview: the plan button sits next to the title; no footer, no seed choice, no warning.
+  assert.equal(await preview.locator("header .primary-button", { hasText: "Voir le plan 2D" }).count(), 1);
+  assert.equal(await preview.locator("footer, .secondary-button, select, .map-warning, .map-plan-summary").count(), 0);
+  if (screenshots) await page.screenshot({ path: join(screenshots, "preview.png") });
   await preview.getByRole("button", { name: "Voir le plan 2D" }).click();
 
   const legend = page.locator(".map-plan .map-legend");
@@ -73,6 +77,7 @@ try {
 
   // Generators: 7 in the playable version, as in the legend.
   assert.match(await legend.innerText(), /Générateurs\s+7\s*\//, "7 générateurs dans la version jouable");
+  assert.equal(await page.getByLabel("Version jouable (7 générateurs)").count(), 0);
 
   // Next seed with the keyboard: near-instant.
   await canvas.click({ position: { x: 700, y: 400 } });
@@ -88,21 +93,42 @@ try {
   await legend.getByText(`Graine ${wanted} ·`).waitFor();
   await page.getByRole("button", { name: "Au hasard" }).click();
 
-  // Raw generation: fewer generators when the tool completed the seed.
+  // A seed completed by the tool: always shown with its 7 generators.
   const completed = plan.seeds.find((seed) => seed.add?.length);
   if (completed) {
     await page.locator(".map-plan-seed input").fill(String(completed.seed));
     await legend.getByText(`Graine ${completed.seed} ·`).waitFor();
     assert.match(await legend.innerText(), /ajouté/);
-    await page.getByLabel("Version jouable (7 générateurs)").uncheck();
-    assert.match(await legend.innerText(), new RegExp(`Générateurs\\s+${completed.g}\\s*/`));
-    await page.getByLabel("Version jouable (7 générateurs)").check();
+    assert.match(await legend.innerText(), /Générateurs\s+7\s*\//);
   }
 
-  // Potential locations and categories.
-  await page.getByLabel("Emplacements possibles (toutes graines)").check();
+  // Potential locations of one category: right click on its legend entry, a second right click hides them.
+  const generators = legend.locator("li", { hasText: "Générateurs" });
+  await page.waitForTimeout(300);
+  const before = await painted();
+  await generators.locator("label").click({ button: "right" });
+  await generators.getByText("possibles").waitFor();
+  await page.waitForTimeout(300);
+  assert.notDeepEqual(await painted(), before, "Les emplacements possibles des générateurs sont dessinés");
   await page.getByLabel("Apparition des survivants").check();
   if (screenshots) await page.screenshot({ path: join(screenshots, "plan-potential.png") });
+  await generators.locator("label").click({ button: "right" });
+  assert.equal(await generators.getByText("possibles").count(), 0);
+
+  // Heat maps: one flame at a time; the "far from the hooks" map is computed in the background.
+  const flame = (label) => page.getByRole("button", { name: `Carte de chaleur : ${label}` });
+  await flame("Générateurs").click();
+  await legend.getByText("Carte de chaleur · Générateurs").waitFor();
+  await flame("Trappe").click();
+  assert.equal(await flame("Générateurs").getAttribute("aria-pressed"), "false");
+  assert.equal(await flame("Trappe").getAttribute("aria-pressed"), "true");
+  if (screenshots) await page.screenshot({ path: join(screenshots, "plan-heat.png") });
+  const hooks = page.getByLabel("Meilleurs endroits où tomber (loin des crochets)");
+  await hooks.check();
+  assert.equal(await flame("Trappe").getAttribute("aria-pressed"), "false");
+  await legend.getByText(/Distance moyenne jusqu'au crochet le plus proche/).waitFor({ timeout: 30_000 });
+  if (screenshots) await page.screenshot({ path: join(screenshots, "plan-hooks.png") });
+  await hooks.uncheck();
   await page.getByRole("button", { name: "Tout masquer" }).click();
   await page.getByRole("button", { name: "Tout afficher" }).click();
 
@@ -112,7 +138,7 @@ try {
   assert.equal(await page.evaluate(() => window.scrollY), 0);
   await page.mouse.wheel(0, -400);
   if (screenshots) await page.screenshot({ path: join(screenshots, "plan-zoom.png") });
-  await page.getByRole("button", { name: "Grands" }).click();
+  await page.getByLabel("Taille des repères").fill("2");
   await page.getByRole("button", { name: "Mesurer" }).click();
   await canvas.click({ position: { x: 600, y: 450 } });
   await canvas.click({ position: { x: 800, y: 450 } });

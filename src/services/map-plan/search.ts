@@ -50,17 +50,27 @@ export const HEAT_STOPS: ReadonlyArray<readonly [number, number, number, number,
   [1, 230, 30, 30, 215],
 ];
 
-export function heatColor(t: number): [number, number, number, number] {
+type Stops = ReadonlyArray<readonly [number, number, number, number, number]>;
+
+/** Colour ramp of the "far from the hooks" map: transparent → green → bright mint. */
+export const SAFE_STOPS: Stops = [
+  [0, 40, 200, 140, 0],
+  [0.3, 60, 220, 150, 60],
+  [0.7, 40, 215, 140, 150],
+  [1, 150, 255, 205, 220],
+];
+
+export function heatColor(t: number, stops: Stops = HEAT_STOPS): [number, number, number, number] {
   const value = Math.max(0, Math.min(1, t));
-  for (let index = 1; index < HEAT_STOPS.length; index += 1) {
-    const [t1, ...b] = HEAT_STOPS[index]!;
-    const [t0, ...a] = HEAT_STOPS[index - 1]!;
+  for (let index = 1; index < stops.length; index += 1) {
+    const [t1, ...b] = stops[index]!;
+    const [t0, ...a] = stops[index - 1]!;
     if (value <= t1) {
       const k = (value - t0) / (t1 - t0);
       return [0, 1, 2, 3].map((channel) => a[channel]! + (b[channel]! - a[channel]!) * k) as [number, number, number, number];
     }
   }
-  const last = HEAT_STOPS[HEAT_STOPS.length - 1]!;
+  const last = stops[stops.length - 1]!;
   return [last[1], last[2], last[3], last[4]];
 }
 
@@ -68,16 +78,74 @@ export function heatColor(t: number): [number, number, number, number] {
  * RGBA pixels of a heat grid (one pixel per cell). Values are relative to the map's maximum, with a gamma so the
  * secondary zones stay visible next to a location that is (almost) always used.
  */
-export function heatPixels(grid: HeatGrid, gamma = 0.7): Uint8ClampedArray {
+export function heatPixels(grid: HeatGrid, gamma = 0.7, stops: Stops = HEAT_STOPS, floor = 0.04): Uint8ClampedArray {
   const out = new Uint8ClampedArray(grid.width * grid.height * 4);
   if (!grid.max) return out;
   for (let index = 0; index < grid.values.length; index += 1) {
     const t = Math.pow(grid.values[index]! / grid.max, gamma);
-    if (t < 0.04) continue;
-    const [r, g, b, a] = heatColor(t);
+    if (t < floor) continue;
+    const [r, g, b, a] = heatColor(t, stops);
     out[index * 4] = r; out[index * 4 + 1] = g; out[index * 4 + 2] = b; out[index * 4 + 3] = a;
   }
   return out;
+}
+
+/** Cells (grid of `cell` cm over `bounds`) within `radius` cm of a point: the area where the players can be. */
+export function areaMask(bounds: Bounds, points: ReadonlyArray<readonly [number, number]>, cell: number, radius: number): { width: number; height: number; mask: Uint8Array } {
+  const width = Math.max(1, Math.ceil((bounds.maxX - bounds.minX) / cell));
+  const height = Math.max(1, Math.ceil((bounds.maxY - bounds.minY) / cell));
+  const mask = new Uint8Array(width * height);
+  const reach = Math.ceil(radius / cell);
+  for (const [x, y] of points) {
+    const ci = Math.floor((x - bounds.minX) / cell), cj = Math.floor((bounds.maxY - y) / cell);
+    for (let j = Math.max(0, cj - reach); j <= Math.min(height - 1, cj + reach); j += 1) {
+      for (let i = Math.max(0, ci - reach); i <= Math.min(width - 1, ci + reach); i += 1) {
+        if (Math.hypot(bounds.minX + (i + 0.5) * cell - x, bounds.maxY - (j + 0.5) * cell - y) <= radius) mask[j * width + i] = 1;
+      }
+    }
+  }
+  return { width, height, mask };
+}
+
+/** Running sum of the distance (cm) from each masked cell to the nearest point of each layout added. */
+export interface NearestDistances { width: number; height: number; cell: number; mask: Uint8Array; sum: Float64Array; layouts: number }
+
+export function nearestDistances(bounds: Bounds, cell: number, area: { width: number; height: number; mask: Uint8Array }): NearestDistances {
+  return { width: area.width, height: area.height, cell, mask: area.mask, sum: new Float64Array(area.width * area.height), layouts: 0 };
+}
+
+/** Adds one layout (e.g. the hooks of a seed): straight-line distance from each cell to its nearest point. */
+export function addLayout(target: NearestDistances, bounds: Bounds, points: ReadonlyArray<readonly [number, number]>): void {
+  if (!points.length) return;
+  for (let j = 0; j < target.height; j += 1) {
+    const y = bounds.maxY - (j + 0.5) * target.cell;
+    for (let i = 0; i < target.width; i += 1) {
+      const index = j * target.width + i;
+      if (!target.mask[index]) continue;
+      const x = bounds.minX + (i + 0.5) * target.cell;
+      let best = Infinity;
+      for (const point of points) {
+        const dx = point[0] - x, dy = point[1] - y;
+        const d = dx * dx + dy * dy;
+        if (d < best) best = d;
+      }
+      target.sum[index] = target.sum[index]! + Math.sqrt(best);
+    }
+  }
+  target.layouts += 1;
+}
+
+/** Mean distance to the nearest point (metres) as a heat grid (0 outside the mask). */
+export function meanDistanceGrid(target: NearestDistances): HeatGrid {
+  const values = new Float32Array(target.width * target.height);
+  let max = 0;
+  if (target.layouts) {
+    for (let index = 0; index < values.length; index += 1) {
+      values[index] = target.sum[index]! / target.layouts / 100;
+      if (values[index]! > max) max = values[index]!;
+    }
+  }
+  return { width: target.width, height: target.height, cell: target.cell, values, max };
 }
 
 export interface RouteStop {
@@ -174,9 +242,10 @@ export interface WalkGrid {
 /**
  * Walkable cells of a composed seed (data channels of scripts/maps/build-plan.mjs: G = obstacle height / 2 cm).
  * A cell is blocked when at least 40 % of its pixels hold an obstacle a survivor cannot walk over (≥ 90 cm), or
- * when it lies outside `area` (pixel rectangle of the playable grid).
+ * when it lies outside `area` (pixel rectangle of the playable grid). With `requireFloor`, pixels without any
+ * collision data (the void around the map) count as blocked too.
  */
-export function walkGrid(data: ArrayLike<number>, width: number, height: number, area: readonly [number, number, number, number], cell = 4): WalkGrid {
+export function walkGrid(data: ArrayLike<number>, width: number, height: number, area: readonly [number, number, number, number], cell = 4, requireFloor = false): WalkGrid {
   const columns = Math.ceil(width / cell), rows = Math.ceil(height / cell);
   const blocked = new Uint8Array(columns * rows);
   for (let j = 0; j < rows; j += 1) {
@@ -187,7 +256,7 @@ export function walkGrid(data: ArrayLike<number>, width: number, height: number,
           count += 1;
           if (x < area[0] || y < area[1] || x >= area[2] || y >= area[3]) { wall += 1; continue; }
           const p = (y * width + x) * 4;
-          if (data[p + 3] && data[p + 1]! * 2 >= 90) wall += 1;
+          if (data[p + 3] ? data[p + 1]! * 2 >= 90 : requireFloor) wall += 1;
         }
       }
       if (wall >= count * 0.4) blocked[j * columns + i] = 1;
@@ -293,6 +362,56 @@ export function findPath(grid: WalkGrid, bounds: Bounds, resolution: number, fro
   path[0] = [from[0], from[1]];
   path[path.length - 1] = [to[0], to[1]];
   return path;
+}
+
+/** Walk cells reachable from any of `starts` (plan points, cm): the playable area of the seed (4 neighbours). */
+export function reachableCells(grid: WalkGrid, bounds: Bounds, resolution: number, starts: ReadonlyArray<readonly [number, number]>): Uint8Array {
+  const size = grid.cell * resolution;
+  const seen = new Uint8Array(grid.width * grid.height);
+  const queue: number[] = [];
+  for (const [x, y] of starts) {
+    const i = Math.floor((x - bounds.minX) / size), j = Math.floor((bounds.maxY - y) / size);
+    if (i < 0 || j < 0 || i >= grid.width || j >= grid.height) continue;
+    const index = j * grid.width + i;
+    if (grid.blocked[index] || seen[index]) continue;
+    seen[index] = 1;
+    queue.push(index);
+  }
+  for (let head = 0; head < queue.length; head += 1) {
+    const index = queue[head]!;
+    const i = index % grid.width, j = Math.floor(index / grid.width);
+    for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+      const ni = i + di, nj = j + dj;
+      if (ni < 0 || nj < 0 || ni >= grid.width || nj >= grid.height) continue;
+      const next = nj * grid.width + ni;
+      if (grid.blocked[next] || seen[next]) continue;
+      seen[next] = 1;
+      queue.push(next);
+    }
+  }
+  return seen;
+}
+
+/**
+ * A heat grid restricted to the cells of `reachable` (walk grid cells, `factor` walk cells per heat cell side): cells
+ * without any reachable walk cell are cleared, and the maximum is taken over the remaining ones.
+ */
+export function maskGrid(grid: HeatGrid, walk: WalkGrid, reachable: Uint8Array, factor: number): HeatGrid {
+  const values = new Float32Array(grid.values.length);
+  let max = 0;
+  for (let j = 0; j < grid.height; j += 1) {
+    for (let i = 0; i < grid.width; i += 1) {
+      let inside = false;
+      for (let y = j * factor; y < Math.min(walk.height, (j + 1) * factor) && !inside; y += 1) {
+        for (let x = i * factor; x < Math.min(walk.width, (i + 1) * factor); x += 1) if (reachable[y * walk.width + x]) { inside = true; break; }
+      }
+      if (!inside) continue;
+      const value = grid.values[j * grid.width + i]!;
+      values[j * grid.width + i] = value;
+      if (value > max) max = value;
+    }
+  }
+  return { ...grid, values, max };
 }
 
 /** Length of a polyline (cm). */

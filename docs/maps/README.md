@@ -147,11 +147,15 @@ lisibles. L'interrupteur « Couleurs de la map » de la légende revient à la p
 
 Fréquences (`src/services/map-plan/search.ts`, calculées dans le navigateur à partir de `summary.potential`) :
 
-- emplacements possibles : forme de leur catégorie en pointillés (apparitions : croix), part des graines occupées au
-  survol ;
-- carte de chaleur d'une catégorie : chaque emplacement diffuse sa fréquence (gaussienne de 3,5 m, cellules de 1 m),
-  échelle relative au maximum de la map (gamma 0,7) ; les pourcentages des emplacements sont écrits sans se
-  chevaucher, les plus fréquents d'abord ;
+- emplacements possibles d'une catégorie : clic droit sur son entrée de légende (un second clic droit les masque) ;
+  forme de leur catégorie en pointillés (apparitions : croix, toujours affichées), part des graines occupées au survol ;
+- carte de chaleur d'une catégorie : icône flamme à droite de son compteur (une seule active à la fois) ; chaque
+  emplacement diffuse sa fréquence (gaussienne de 3,5 m, cellules de 1 m), échelle relative au maximum de la map
+  (gamma 0,7) ; les pourcentages des emplacements sont écrits sans se chevaucher, les plus fréquents d'abord ;
+- « Meilleurs endroits où tomber (loin des crochets) » : distance moyenne, à vol d'oiseau, au crochet le plus proche
+  sur 400 à 500 graines échantillonnées (cellules de 2 m, calcul par lots dans le navigateur), affichée seulement sur
+  la zone jouable de la graine affichée (cellules avec sol atteignables depuis les apparitions des survivants) ;
+  repère : vitesse de transport du tueur × durée de lutte (constantes `killer.carry_speed`, `hook.wiggle_time`) ;
 - parcours de recherche de la trappe : étapes sur ses emplacements possibles, choisies pour couvrir 95 % de sa
   probabilité dans un rayon de repérage réglable (8, 16 ou 24 m, valeur non officielle), puis réordonnées (2-opt) pour
   réduire la distance moyenne avant de la trouver. L'ordre vaut pour toutes les graines ; le tracé entre deux étapes
@@ -180,7 +184,7 @@ crochets dans les limites de la map (`ProceduralMaps`, sans les crochets fixes d
 par CUE4Parse place souvent moins de 7 générateurs (sélection avec minimum 0 et distance minimale stricte) : l'outil
 **complète** alors avec les emplacements libres de la graine, le plus éloigné des générateurs déjà placés d'abord
 (même principe que le repli du jeu pour les autres populations). Les générateurs ajoutés sont dessinés en pointillé et
-la case « Version jouable » montre la génération brute. Les règles non tenues après complétion sont affichées.
+le plan 2D montre toujours cette version complétée. Les règles non tenues après complétion sont affichées.
 
 ### Emplacements possibles
 
