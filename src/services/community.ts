@@ -3,6 +3,8 @@ import type { MatchHistoryEntry } from "./statistics.js";
 
 export interface AdministrationUser {
   id: string; email: string | null; created_at: string; last_sign_in_at: string | null;
+  /** Last visit to the site (or later sign-in); absent until migration 202612040001 is applied. */
+  last_seen_at?: string | null;
   administrator: boolean; consultant?: boolean; behaviour_synced: boolean;
 }
 export interface CommunityPlayer { user_id: string; nickname: string }

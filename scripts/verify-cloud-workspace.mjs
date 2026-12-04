@@ -33,6 +33,7 @@ const updatedAt = new Date().toISOString();
 let refreshes = 0;
 let offline = false;
 let bobNeedsPlatform = false;
+const visits = [];
 const server = await createServer({ server: { host: "127.0.0.1", port: 0, strictPort: false }, logLevel: "error" });
 let browser;
 let page;
@@ -139,6 +140,7 @@ try {
       workspaces.set(userId, { data: body.workspace_data, revision: current.revision + 1 });
       return reply(current.revision + 1);
     }
+    if (url.pathname === "/rest/v1/rpc/touch_account_activity") { visits.push(userId); return reply(null); }
     if (url.pathname === "/rest/v1/rpc/statistics_collector_status") return reply(userId === users.bob.id
       ? { remote: true, state: bobNeedsPlatform ? "error" : "success", lastSeenAt: updatedAt,
           message: bobNeedsPlatform ? "Behaviour ne trouve aucune plateforme Dead by Daylight pour ce compte." : null }

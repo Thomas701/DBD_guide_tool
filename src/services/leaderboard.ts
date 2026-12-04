@@ -32,9 +32,12 @@ export function cachedLeaderboard(filters: LeaderboardFilters): CacheEntry | nul
   const item = readCache()[cacheKey(filters)];
   return item && Number.isFinite(item.at) && Date.now() - item.at < 86400_000 && Array.isArray(item.data?.players) && Array.isArray(item.data.killers) ? item : null;
 }
-export async function loadLeaderboard(filters: LeaderboardFilters): Promise<LeaderboardResult> {
+/** Interval of the automatic refresh of the leaderboard tab; also the age under which the cached page is reused. */
+export const LEADERBOARD_REFRESH_MS = 60_000;
+
+export async function loadLeaderboard(filters: LeaderboardFilters, maxAge = LEADERBOARD_REFRESH_MS): Promise<LeaderboardResult> {
   const saved = cachedLeaderboard(filters);
-  if (saved && Date.now() - saved.at < 60_000) return saved.data;
+  if (saved && Date.now() - saved.at < maxAge) return saved.data;
   const data = await communityRpc<LeaderboardResult>("player_leaderboard", { selected_mode: filters.mode, selected_killer: filters.mode.endsWith("-killer") ? filters.killer : "", page_index: filters.page });
   const cache = readCache(); cache[cacheKey(filters)] = { at: Date.now(), data };
   try { appStorage.setItem(CACHE_KEY, JSON.stringify(Object.fromEntries(Object.entries(cache).sort((a, b) => b[1].at - a[1].at).slice(0, 20)))); } catch { /* The fetched result remains usable without a persistent cache. */ }

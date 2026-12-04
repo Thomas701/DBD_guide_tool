@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "../../app/cloud.js";
+import { behaviourLinked } from "../../services/cloud-statistics.js";
 import { statisticsBrowser, statisticsExtensionMessage, statisticsStoreUrl } from "../../services/statistics-extension.js";
 
 const SETUP_KEY = "dbd-statistics-setup";
@@ -40,7 +41,7 @@ export function StatisticsConnection() {
         const waiting = Boolean(owner && sessionStorage.getItem(SETUP_KEY) === owner);
         setPending(waiting);
         if (!server.error) {
-          setLinked(Boolean(server.data?.remote && (server.data.state !== "waiting_for_login" || !server.data.lastSeenAt)));
+          setLinked(behaviourLinked(server.data));
           if (server.data?.remote && server.data.state === "success" && waiting) {
             sessionStorage.removeItem(SETUP_KEY); setPending(false); setError(null);
             setNotice("Synchronisation distante activée. Vous pouvez fermer le navigateur et éteindre votre PC.");

@@ -1,6 +1,18 @@
 import { getCloudClient, getViewedUserId } from "./cloud-client.js";
 import type { MatchHistoryEntry, StatisticsStatus } from "./statistics.js";
 
+/** Reply of the statistics_collector_status RPC. */
+export interface CollectorStatus { connected?: boolean; remote?: boolean; state?: string; lastSeenAt?: string | null; message?: string | null }
+
+/**
+ * Whether the account is associated with Behaviour (remote synchronization active): the "✓ Compte Behaviour associé"
+ * state of the Statistics tab, and the condition that unlocks the site after signing in. A collector that just got
+ * associated has not reported yet (no lastSeenAt); one waiting for a new Behaviour login after reporting is revoked.
+ */
+export function behaviourLinked(status: CollectorStatus | null | undefined): boolean {
+  return Boolean(status?.remote && (status.state !== "waiting_for_login" || !status.lastSeenAt));
+}
+
 const historyCache = new Map<string, { watermark: string | null; entries: Map<string, unknown> }>();
 
 async function account() {

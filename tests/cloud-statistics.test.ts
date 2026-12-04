@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createClient } from "@supabase/supabase-js";
 import { setCloudClient, setViewedUserId } from "../src/services/cloud-client.js";
-import { editCloudMatch, readCloudStatisticsSnapshot, readCloudStatisticsStatus, requestCloudStatisticsSync } from "../src/services/cloud-statistics.js";
+import { behaviourLinked, editCloudMatch, readCloudStatisticsSnapshot, readCloudStatisticsStatus, requestCloudStatisticsSync } from "../src/services/cloud-statistics.js";
 
 test("l’historique paginé récupère ensuite seulement les changements et les suppressions", async () => {
   const userId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -80,4 +80,14 @@ test("l’historique paginé récupère ensuite seulement les changements et les
     setViewedUserId(null); viewedId = userId;
     await readCloudStatisticsStatus();
   } finally { setViewedUserId(null); setCloudClient(null); }
+});
+
+test("le site se débloque dès que Behaviour est associé, et reste verrouillé sans association ou après révocation", () => {
+  assert.equal(behaviourLinked(null), false);
+  assert.equal(behaviourLinked({ connected: false, remote: false, state: "waiting_for_login", lastSeenAt: null }), false);
+  assert.equal(behaviourLinked({ connected: true, remote: false, state: "success", lastSeenAt: "2026-12-04T10:00:00Z" }), false);
+  assert.equal(behaviourLinked({ connected: true, remote: true, state: "waiting_for_login", lastSeenAt: null }), true);
+  assert.equal(behaviourLinked({ connected: true, remote: true, state: "success", lastSeenAt: "2026-12-04T10:00:00Z" }), true);
+  assert.equal(behaviourLinked({ connected: true, remote: true, state: "error", lastSeenAt: "2026-12-04T10:00:00Z" }), true);
+  assert.equal(behaviourLinked({ connected: true, remote: true, state: "waiting_for_login", lastSeenAt: "2026-12-04T10:00:00Z" }), false);
 });

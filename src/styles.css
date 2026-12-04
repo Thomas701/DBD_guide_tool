@@ -4109,6 +4109,20 @@ button:disabled {
 .mmr-rank-copy { display: grid; gap: 2px; text-align: left; }.mmr-rank-copy strong { color: inherit; font-size: .79rem; letter-spacing: .025em; }.mmr-rank-copy small { color: #aab6bc; font-size: .62rem; }
 .rank-demon .mmr-rank-icon { filter: drop-shadow(0 0 7px #ff354955); }.rank-iridescent .mmr-rank-icon { color: #d3b2ff; filter: drop-shadow(2px 0 3px #64d7dc55) drop-shadow(-2px 0 3px #f080df55); }
 .rank-unrated .mmr-rank-icon { filter: none; opacity: .7; }
+/* Sub-ranks: III → II → I, the glow grows with the division (the diamonds are drawn in the SVG). */
+.mmr-rank-badge.division-2 .mmr-rank-icon { filter: drop-shadow(0 0 6px color-mix(in srgb, var(--rank-color), transparent 62%)); }
+.mmr-rank-badge.division-1 .mmr-rank-icon { filter: drop-shadow(0 0 4px color-mix(in srgb, var(--rank-color), transparent 45%)) drop-shadow(0 0 10px color-mix(in srgb, var(--rank-color), transparent 65%)); }
+.rank-iridescent.division-1 .mmr-rank-icon { filter: drop-shadow(2px 0 4px #64d7dc88) drop-shadow(-2px 0 4px #f080df88); }
+.mmr-rank-family { display: grid; align-content: start; gap: 6px; }
+.mmr-rank-grid > .mmr-rank-family { justify-items: stretch; }
+.mmr-rank-family > strong { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; color: var(--rank-color); font-size: .86rem; letter-spacing: .025em; }
+.mmr-rank-family > strong small { color: #a9b8c3; font-size: .72rem; font-weight: 600; letter-spacing: 0; }
+.mmr-rank-family ul { display: grid; align-content: start; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.mmr-rank-family li { display: flex; align-items: center; gap: 8px; min-width: 0; margin: 0; }
+.mmr-rank-family li > span:last-child { display: flex; flex: 1; align-items: baseline; justify-content: space-between; gap: 8px; color: #dfe6ea; font-size: .76rem; font-weight: 800; white-space: nowrap; }
+.mmr-rank-family li small { color: #91a0aa; font-size: .72rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.mmr-rank-family .mmr-rank-badge { min-width: 0; }
+.mmr-rank-family .mmr-rank-icon { width: 30px; height: 30px; flex-basis: 30px; }
 .mmr-rank-legend { margin: 12px 0; padding: 12px 16px; border: 1px solid #384249; border-radius: 8px; background: #11191e; color: #cbd5dc; font-size: .84rem; line-height: 1.5; }.mmr-rank-legend summary { cursor: pointer; color: #edf2f5; }
 .mmr-rank-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin: 16px 0; }.mmr-rank-grid > div { display: grid; justify-items: start; gap: 8px; padding: 12px; border: 1px solid #344149; border-radius: 8px; background: #0c1216; }.mmr-rank-grid > div > span:last-child { color: #a9b8c3; font-size: .78rem; }
 
@@ -4130,11 +4144,15 @@ button:disabled {
 .survivor-card-stats small { font-size: .875rem; color: #aab9c2; }
 .leaderboard-controls { align-items: center; flex-wrap: wrap; }
 .leaderboard-controls .mmr-rank-legend { flex: 1 1 650px; margin: 0; padding: 0; border: 0; background: transparent; }
-.leaderboard-controls .mmr-rank-grid { display: flex; flex-wrap: wrap; gap: 12px 20px; margin: 0; }
-.leaderboard-controls .mmr-rank-grid > div { display: flex; align-items: center; gap: 8px; padding: 0; border: 0; background: transparent; }
+.leaderboard-controls .mmr-rank-grid { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; margin: 0; }
+.leaderboard-controls .mmr-rank-grid > div { padding: 8px 10px; }
+.mmr-help-ranks.mmr-rank-legend { margin: 0 0 12px; padding: 0; border: 0; background: transparent; }
+.mmr-help-ranks .mmr-rank-grid { margin: 0; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; }
+.mmr-help-ranks .mmr-rank-grid > div { padding: 8px 10px; }
+.mmr-help-section .mmr-help-ranks ul { padding: 0; }
+.mmr-help-section .mmr-help-ranks li { margin: 0; }
+.mmr-help-section .mmr-help-ranks .mmr-rank-family > strong { color: var(--rank-color); }
 .leaderboard-controls .mmr-rank-badge { min-width: 0; }
-.leaderboard-controls .mmr-rank-icon { width: 52px; height: 52px; flex-basis: 52px; }
-.leaderboard-controls .mmr-rank-copy strong, .leaderboard-controls .mmr-rank-grid > div > span:last-child { font-size: 1rem; }
 .leaderboard-rank .mmr-rank-badge { min-width: 0; }
 .mmr-column-heading { display: inline-flex; align-items: center; gap: 8px; }
 .mmr-help-button { display: inline-grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 1px solid #8aa5b3; border-radius: 50%; background: #1b2d37; color: #e6f4fb; font-weight: 700; cursor: pointer; }
@@ -4211,10 +4229,6 @@ button:disabled {
 .mmr-help-ignored { padding: 12px 14px; border: 1px dashed #4a565e; border-radius: 10px; }
 .mmr-help-ignored ul { margin-top: 6px !important; }
 .mmr-help-ignored li { font-size: .9rem; }
-.mmr-help-ranks { display: flex; flex-wrap: wrap; gap: 10px 22px; padding: 0 !important; margin-bottom: 12px !important; list-style: none; }
-.mmr-help-ranks > li { display: flex; align-items: center; gap: 8px; margin: 0; }
-.mmr-help-ranks .mmr-rank-badge { min-width: 0; }
-.mmr-help-ranks > li > span:last-child { color: #a9b8c3; font-size: .85rem; }
 @media (max-width: 600px) {
   .mmr-help-dialog { width: calc(100vw - 16px); max-height: calc(100dvh - 16px); border-radius: 12px; }
   .mmr-help-header { padding: 14px 16px 10px; }.mmr-help-header h2 { font-size: 1.3rem; }
@@ -4227,3 +4241,7 @@ button:disabled {
   .mmr-result-grid { gap: 8px; }.mmr-result-grid > div { padding: 10px; }
   .mmr-result-grid strong { font-size: 1.15rem; }
 }
+.leaderboard-refresh { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; margin: 8px 0 4px; color: #cbd5dc; font-size: .84rem; }
+.leaderboard-refresh strong { color: #f1f4f6; font-variant-numeric: tabular-nums; }
+.leaderboard-refresh small { color: #8e9ca6; font-size: .74rem; }
+.leaderboard-refresh-ring { width: 16px; height: 16px; flex: 0 0 16px; border-radius: 50%; background: conic-gradient(#d95850 var(--progress, 0deg), #2b353b 0); -webkit-mask: radial-gradient(circle, transparent 4px, #000 4.5px); mask: radial-gradient(circle, transparent 4px, #000 4.5px); }

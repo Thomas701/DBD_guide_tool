@@ -7,6 +7,7 @@ import { setViewedUserId } from "../../services/cloud-client.js";
 import { type AdministrationUser, communityRpc } from "../../services/community.js";
 import { readSharedPerks, type SharedPerks } from "../../services/shared-perks.js";
 import { CloudWorkspace, workspaceRemote } from "../../services/cloud-workspace.js";
+import { BehaviourSyncGate } from "./BehaviourSyncGate.js";
 import "./account.css";
 
 export function AccountApp() {
@@ -116,6 +117,7 @@ function AccountWorkspace({ client, user }: { client: SupabaseClient; user: User
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const active = useRef(true);
   const schedule = useRef(() => {});
+  useAccountActivity(client);
   const [workspace] = useState(() => new CloudWorkspace(createAccountStorage(window.localStorage, user.id, () => schedule.current()), workspaceRemote(client, user.id)));
 
   async function flush(): Promise<void> {
@@ -237,8 +239,34 @@ function AccountWorkspace({ client, user }: { client: SupabaseClient; user: User
       <button className="secondary-button" type="button" disabled={busy} onClick={() => { if (ready) void flush().catch(() => undefined); else void load(); }}>Réessayer</button>
       <button className="secondary-button" type="button" disabled={busy || (workspace.local.pending() && !exported)} onClick={() => void load(true)}>Recharger les données en ligne</button>
     </div>}
-    {ready ? <App key={preview?.id ?? version} isAdmin={!preview && isAdmin} canManageAccounts={!preview && canManageAccounts} readOnly={Boolean(preview)} nickname={preview ? preview.nickname : nickname} sharedPerks={sharedPerks} onInspect={account => void inspect(account)} /> : !error && <AccountCard><p role="status">Chargement de vos données…</p></AccountCard>}
+    {ready ? <BehaviourSyncGate client={client} exempt={isAdmin || Boolean(preview)}>
+      <App key={preview?.id ?? version} isAdmin={!preview && isAdmin} canManageAccounts={!preview && canManageAccounts} readOnly={Boolean(preview)} nickname={preview ? preview.nickname : nickname} sharedPerks={sharedPerks} onInspect={account => void inspect(account)} />
+    </BehaviourSyncGate> : !error && <AccountCard><p role="status">Chargement de vos données…</p></AccountCard>}
   </>;
+}
+
+/**
+ * Records the visits of the signed-in player for the "Dernière connexion" column of the administration: on load,
+ * when the tab becomes visible or focused again, and every 5 minutes while it stays visible (the server keeps at
+ * most one write per minute). Stops for the session if the server does not offer the function yet.
+ */
+function useAccountActivity(client: SupabaseClient): void {
+  useEffect(() => {
+    let last = 0, unavailable = false;
+    const touch = (): void => {
+      if (unavailable || document.visibilityState !== "visible" || Date.now() - last < 60_000) return;
+      last = Date.now();
+      void client.rpc("touch_account_activity").then(({ error }) => {
+        if (error && (error.code === "PGRST202" || error.code === "42883")) unavailable = true;
+        else if (error) last = 0;
+      }, () => { last = 0; });
+    };
+    touch();
+    const timer = window.setInterval(touch, 5 * 60_000);
+    document.addEventListener("visibilitychange", touch);
+    window.addEventListener("focus", touch);
+    return () => { window.clearInterval(timer); document.removeEventListener("visibilitychange", touch); window.removeEventListener("focus", touch); };
+  }, [client]);
 }
 
 function AccountCard({ children }: { children: React.ReactNode }) { return <main className="account-page"><section className="account-card">{children}</section></main>; }

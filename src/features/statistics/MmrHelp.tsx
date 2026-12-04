@@ -1,7 +1,7 @@
 import { useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { MmrRankBadge } from "../../components/MmrRankBadge.js";
-import { MMR_PLACEMENT_MATCHES, MMR_RANKS, mmrRankRange } from "../../services/mmr-ranks.js";
+import { MmrRankLegend } from "../../components/MmrRankBadge.js";
+import { MMR_PLACEMENT_MATCHES } from "../../services/mmr-ranks.js";
 import { EMBLEM_WIN_VALUES, EMBLEM_QUALITY_LABELS, evaluatePerformance, expectedPerformance, type EmblemScale } from "../../services/performance-mmr.js";
 import { EMBLEM_LABELS, SURVIVOR_MMR_CONFIG as survivorConfig, type SurvivorEmblem } from "../../services/survivor-mmr.js";
 import { KILLER_EMBLEM_LABELS, KILLER_MMR_CONFIG as killerConfig, type KillerEmblem } from "../../services/killer-mmr.js";
@@ -251,8 +251,9 @@ function KillerGuide() {
 
 function RanksSection() {
   return <Section title="Rangs et parties de placement">
-    <ul className="mmr-help-ranks">{MMR_RANKS.map(rank => <li key={rank.id}><MmrRankBadge rating={rank.minimum} ratedMatches={MMR_PLACEMENT_MATCHES} /><span>{mmrRankRange(rank)} MMR</span></li>)}</ul>
+    <MmrRankLegend className="mmr-help-ranks" />
     <ul>
+      <li>Chaque rang (sauf Demon) se divise en trois sous-rangs : <strong>III</strong> (entrée du rang), <strong>II</strong> puis <strong>I</strong> (le plus haut). Le nombre de losanges sous le logo indique le sous-rang.</li>
       <li>Une partie est <strong>évaluée</strong> quand elle reçoit une note (voir « Quand une partie ne compte pas »).</li>
       <li>Avant {MMR_PLACEMENT_MATCHES} parties évaluées, votre rang est <strong>provisoire</strong> : il peut encore beaucoup bouger. Sans aucune partie évaluée, vous êtes <strong>non évalué</strong> et classé après les joueurs évalués.</li>
       <li>Le classement trie par MMR, puis par nombre de victoires. Ces rangs sont propres au site et distincts des grades officiels du jeu.</li>

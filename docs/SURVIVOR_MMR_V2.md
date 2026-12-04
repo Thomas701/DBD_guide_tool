@@ -32,18 +32,20 @@ La qualité minimale reste de 60 % des pondérations et deux emblèmes parmi obj
 
 Les rangs représentent des intervalles fixes, indépendants du nombre de joueurs, des meilleurs résultats et des plus mauvais résultats du site. Ils restent propres au mode sélectionné. Le calcul MMR des tueurs reste inchangé ; ses valeurs reçoivent les mêmes repères numériques d’affichage, sans permettre une comparaison de niveau entre les camps.
 
-| Rang | Intervalle MMR | Symbole |
-|---|---|---|
-| Cendre | 0–499 | Flamme de cendre dans un écusson gris |
-| Bronze | 500–699 | Médaillon hexagonal et chevron cuivré |
-| Argent | 700–899 | Bouclier et doubles chevrons argentés |
-| Or | 900–1 199 | Écusson ailé et étoile dorée |
-| Irisé | 1 200–1 599 | Cristal à facettes violettes |
-| Demon | 1 600+ | Masque cornu rouge |
+| Rang | Intervalle MMR | Sous-rangs III / II / I | Symbole |
+|---|---|---|---|
+| Cendre | 0–499 | 0–169 / 170–339 / 340–499 | Flamme de cendre dans un écusson gris |
+| Bronze | 500–699 | 500–569 / 570–629 / 630–699 | Médaillon hexagonal et chevron cuivré |
+| Argent | 700–899 | 700–769 / 770–829 / 830–899 | Bouclier et doubles chevrons argentés |
+| Or | 900–1 199 | 900–999 / 1 000–1 099 / 1 100–1 199 | Écusson ailé et étoile dorée |
+| Irisé | 1 200–1 599 | 1 200–1 329 / 1 330–1 469 / 1 470–1 599 | Cristal à facettes violettes |
+| Demon | 1 600+ | rang unique | Masque cornu rouge |
+
+Depuis le 4 décembre 2026, chaque rang sauf Demon se divise en trois sous-rangs, comme les grades du jeu : III à l’entrée du rang, puis II et I, le plus haut. Les bornes découpent l’intervalle du rang en tiers arrondis à 10 MMR. Le logo évolue avec le sous-rang : un, deux ou trois losanges sous l’emblème, un emblème plus lumineux et un halo plus fort en I. Les sous-rangs sont uniquement un affichage : le calcul du MMR ne change pas.
 
 Les entrées en Or, Irisé et Demon correspondent à des seuils personnels d’environ 64,0, 76,0 et 87,2/100. Ce sont des repères de calibration : l’arrondi et l’historique empêchent de convertir exactement une moyenne de performance en rang.
 
-Chaque emblème est un SVG original, accompagné du nom du rang ; la couleur n’est jamais le seul indicateur. La légende affiche les six emblèmes et leurs intervalles. Les valeurs viennent de `src/services/mmr-ranks.ts`, également utilisé par les profils et le classement.
+Chaque emblème est un SVG original, accompagné du nom du rang ; la couleur n’est jamais le seul indicateur. La légende affiche les six rangs, leurs sous-rangs et leurs intervalles. Les valeurs viennent de `src/services/mmr-ranks.ts`, également utilisé par les profils et le classement.
 
 Sans partie exploitable, le compte est **Non évalué** : il est placé après les joueurs évalués et n’a pas de position affichée. Son éventuel 600 indique uniquement la valeur de départ. De une à neuf parties évaluées, le rang est affiché avec la mention **Provisoire** ; dix parties constituent un seuil d’affichage, pas une garantie statistique d’exactitude.
 

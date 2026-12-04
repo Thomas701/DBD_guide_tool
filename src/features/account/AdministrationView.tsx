@@ -28,9 +28,9 @@ export function AdministrationView({ onInspect, canManageAccounts = false }: { o
     {mmrPlayer && canManageAccounts && <PlayerStatisticsDialog player={{ user_id: mmrPlayer.id, nickname: mmrPlayer.email ?? "ce joueur" }} adjustMmr onClose={() => setMmrPlayer(null)} />}
     <h1>Administration</h1><p>Comptes de l’application. L’icône œil ouvre une consultation en lecture seule.</p>
     {error && <p role="alert">{error}</p>}{loading ? <p role="status">Chargement des utilisateurs…</p> : <>
-      <div className="community-table-scroll"><table><thead><tr><th>Email</th><th>Création du compte</th><th>Rôle</th><th>Behaviour synchronisé</th><th>Dernière connexion</th><th>Consulter</th>{canManageAccounts && <th>Gestion du compte</th>}</tr></thead>
+      <div className="community-table-scroll"><table><thead><tr><th>Email</th><th>Création du compte</th><th>Rôle</th><th>Behaviour synchronisé</th><th title="Dernière visite du site, même avec une session restée connectée">Dernière connexion</th><th>Consulter</th>{canManageAccounts && <th>Gestion du compte</th>}</tr></thead>
         <tbody>{result.users.map(user => <tr key={user.id}><td>{user.email ?? "Sans email"}</td><td>{date(user.created_at)}</td>
-          <td>{user.administrator ? "Administrateur" : user.consultant ? "Consultant" : "Joueur"}</td><td>{user.behaviour_synced ? "Oui" : "Non"}</td><td>{date(user.last_sign_in_at)}</td>
+          <td>{user.administrator ? "Administrateur" : user.consultant ? "Consultant" : "Joueur"}</td><td>{user.behaviour_synced ? "Oui" : "Non"}</td><td>{date(user.last_seen_at ?? user.last_sign_in_at)}</td>
           <td><button type="button" className="manager-icon-button" disabled={!onInspect} aria-label={`Visualiser ${user.email ?? user.id} en lecture seule`} onClick={() => onInspect?.(user)}>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
           </button></td>{canManageAccounts && <td className="community-account-actions">

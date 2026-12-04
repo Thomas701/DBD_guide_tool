@@ -28,3 +28,14 @@
 .statistics-setup-steps .complete { color: #8bd5a0; }
 .statistics-connection details { margin-top: 1rem; color: #c1c5ce; }
 .statistics-connection summary { cursor: pointer; }
+/* Locked site until Behaviour is associated (BehaviourSyncGate). */
+.behaviour-gate { min-height: calc(100dvh - 3rem); }
+.account-card.behaviour-gate-card { width: min(100%, 46rem); }
+.behaviour-gate-card h1 { margin: .25rem 0 .75rem; }
+.behaviour-gate-lead { color: #d6d9de; line-height: 1.6; }
+.behaviour-gate-steps { display: grid; gap: .65rem; margin: 1.25rem 0; padding-left: 1.5rem; color: #d6d9de; line-height: 1.55; }
+.behaviour-gate-steps li::marker { color: var(--accent, #d95850); font-weight: 800; }
+.behaviour-gate-steps strong { color: #fff; }
+.behaviour-gate-card .statistics-connection { margin: 1rem 0; border-color: var(--accent, #d95850); }
+.behaviour-gate-warning { padding: .75rem 1rem; border: 1px solid #a8743a; border-radius: .5rem; background: #2a2013; color: #f2d7ad; line-height: 1.5; }
+.behaviour-gate-why { color: #aab0b9; font-size: .88rem; line-height: 1.55; }
