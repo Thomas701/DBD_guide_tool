@@ -33,45 +33,73 @@ interface Marker { kind: "object" | "potential"; category: string; position: rea
 
 const BAR_LENGTH: Record<string, number> = { pallet: 2.6, exitGate: 3.4, breakable: 2.6 };
 
+/** Shape path of a marker centred on the origin (already rotated). */
+function markerPath(context: CanvasRenderingContext2D, shape: Shape, category: string, size: number): void {
+  const half = size / 2;
+  context.beginPath();
+  switch (shape) {
+    case "square": context.rect(-half, -half, size, size); break;
+    case "diamond": context.moveTo(0, -half * 1.25); context.lineTo(half * 1.25, 0); context.lineTo(0, half * 1.25); context.lineTo(-half * 1.25, 0); context.closePath(); break;
+    case "triangle": context.moveTo(0, -half * 1.25); context.lineTo(half * 1.15, half * 0.95); context.lineTo(-half * 1.15, half * 0.95); context.closePath(); break;
+    case "bar": {
+      // Pallets and gates lie across the object's Y axis.
+      const length = size * (BAR_LENGTH[category] ?? 2);
+      context.rect(-size * 0.32, -length / 2, size * 0.64, length);
+      break;
+    }
+    default: context.arc(0, 0, half * 0.9, 0, Math.PI * 2);
+  }
+}
+
+/**
+ * Markers stay readable on any terrain: a dark halo and a light rim around a saturated fill (objects), a solid
+ * ring with a dark halo (potential locations, opacity from their occupancy).
+ */
 function drawMarker(context: CanvasRenderingContext2D, marker: Marker, sx: number, sy: number, size: number): void {
   const info = CATEGORY_BY_ID.get(marker.category);
   const color = CATEGORY_DEFAULT_COLORS[marker.category] ?? "#ffffff";
   context.save();
   context.translate(sx, sy);
-  context.lineWidth = 1.5;
   if (marker.kind === "potential") {
-    context.globalAlpha = 0.45 + 0.55 * Math.min(1, (marker.frequency ?? 0) * 3);
-    context.strokeStyle = color;
-    context.setLineDash([2, 2]);
+    context.globalAlpha = 0.6 + 0.4 * Math.min(1, (marker.frequency ?? 0) * 3);
+    const radius = Math.max(4, size * 0.42);
     context.beginPath();
-    context.arc(0, 0, size * 0.55, 0, Math.PI * 2);
+    context.arc(0, 0, radius, 0, Math.PI * 2);
+    context.lineWidth = 4;
+    context.strokeStyle = "rgba(0,0,0,0.85)";
+    context.stroke();
+    context.lineWidth = 2;
+    context.strokeStyle = color;
     context.stroke();
     context.restore();
     return;
   }
   // Screen y points down: a counter-clockwise plan yaw is a clockwise canvas rotation.
   context.rotate(-marker.yaw);
-  context.fillStyle = marker.added ? "rgba(0,0,0,0.35)" : color;
-  context.strokeStyle = marker.added ? color : "#0a0a0a";
-  if (marker.added) { context.setLineDash([3, 2]); context.lineWidth = 2; }
-  const half = size / 2;
-  context.beginPath();
-  switch (info?.shape ?? "circle") {
-    case "square": context.rect(-half, -half, size, size); break;
-    case "diamond": context.moveTo(0, -half * 1.2); context.lineTo(half * 1.2, 0); context.lineTo(0, half * 1.2); context.lineTo(-half * 1.2, 0); context.closePath(); break;
-    case "triangle": context.moveTo(0, -half * 1.2); context.lineTo(half * 1.1, half * 0.9); context.lineTo(-half * 1.1, half * 0.9); context.closePath(); break;
-    case "bar": {
-      // Pallets and gates lie across the object's Y axis.
-      const length = size * (BAR_LENGTH[marker.category] ?? 2);
-      context.rect(-size * 0.3, -length / 2, size * 0.6, length);
-      break;
-    }
-    default: context.arc(0, 0, half * 0.85, 0, Math.PI * 2);
-  }
-  context.fill();
+  const shape = info?.shape ?? "circle";
+  markerPath(context, shape, marker.category, size);
+  context.lineJoin = "round";
+  // Halo: dark outer line, then a light rim, then the fill.
+  context.lineWidth = 5;
+  context.strokeStyle = "rgba(0,0,0,0.9)";
   context.stroke();
+  context.lineWidth = 2.5;
+  context.strokeStyle = marker.added ? color : "#ffffff";
+  if (marker.added) context.setLineDash([3, 2]);
+  context.stroke();
+  context.setLineDash([]);
+  context.fillStyle = marker.added ? "rgba(0,0,0,0.55)" : color;
+  context.fill();
   context.restore();
 }
+
+/** Drawing order: most important objects last (on top). */
+const MARKER_ORDER: Record<string, number> = { generator: 9, exitGate: 8, hatch: 8, basement: 7, hook: 6, pallet: 5, vault: 4, totem: 4, breakable: 3, chest: 2, locker: 1 };
+
+/** Marker size presets (screen pixels at the default zoom grow with the zoom). */
+const MARKER_SIZES = { small: 0.8, medium: 1.15, large: 1.8 } as const;
+type MarkerSize = keyof typeof MARKER_SIZES;
+const MARKER_SIZE_LABELS: Record<MarkerSize, string> = { small: "Petits", medium: "Moyens", large: "Grands" };
 
 const styleKey = (style: PlanStyle) => `${Number(style.relief)}${Number(style.foliage)}${Number(style.upperFloors)}`;
 
@@ -83,6 +111,7 @@ export function MapPlanViewer({ map, onClose }: { map: MapEntry; onClose: () => 
   const [seedDraft, setSeedDraft] = useState<string | null>(null);
   const [playable, setPlayable] = useState(true);
   const [showPotential, setShowPotential] = useState(false);
+  const [markerSize, setMarkerSize] = useState<MarkerSize>("medium");
   const [hidden, setHidden] = useState<ReadonlySet<string>>(DEFAULT_HIDDEN);
   const [style, setStyle] = useState<PlanStyle>(DEFAULT_PLAN_STYLE);
   const [legendOpen, setLegendOpen] = useState(() => typeof window === "undefined" || window.innerWidth > 720);
@@ -159,7 +188,8 @@ export function MapPlanViewer({ map, onClose }: { map: MapEntry; onClose: () => 
         for (const point of plan.summary.potential[category] ?? []) list.push({ kind: "potential", category, position: point.p, yaw: 0, frequency: point.f });
       }
     }
-    for (const object of objects) if (!hidden.has(object.category)) list.push({ kind: "object", category: object.category, position: object.position, yaw: object.yaw, added: object.added });
+    const visible = objects.filter((object) => !hidden.has(object.category)).sort((a, b) => (MARKER_ORDER[a.category] ?? 0) - (MARKER_ORDER[b.category] ?? 0));
+    for (const object of visible) list.push({ kind: "object", category: object.category, position: object.position, yaw: object.yaw, added: object.added });
     return list;
   }, [plan, objects, showPotential, hidden]);
 
@@ -185,6 +215,9 @@ export function MapPlanViewer({ map, onClose }: { map: MapEntry; onClose: () => 
       context.imageSmoothingEnabled = current.scale < 3;
       context.imageSmoothingQuality = "high";
       context.drawImage(image, current.x0, current.y0, image.width * current.scale, image.height * current.scale);
+      // Terrain slightly darkened so the markers stand out.
+      context.fillStyle = "rgba(6,8,10,0.3)";
+      context.fillRect(current.x0, current.y0, image.width * current.scale, image.height * current.scale);
     }
     // Grid of the tiles (16 m cells), faint.
     context.strokeStyle = "rgba(255,255,255,0.06)";
@@ -202,7 +235,7 @@ export function MapPlanViewer({ map, onClose }: { map: MapEntry; onClose: () => 
       context.moveTo(sx0, Math.round(sy) + 0.5); context.lineTo(sx1, Math.round(sy) + 0.5);
     }
     context.stroke();
-    const size = Math.max(6, Math.min(16, 5 + current.scale * 3.2));
+    const size = MARKER_SIZES[markerSize] * Math.max(9, Math.min(22, 7 + current.scale * 3.5));
     for (const marker of markers) {
       const [sx, sy] = toScreen(plan, current, marker.position[0], marker.position[1]);
       if (sx < -40 || sy < -40 || sx > width + 40 || sy > height + 40) continue;
@@ -248,7 +281,7 @@ export function MapPlanViewer({ map, onClose }: { map: MapEntry; onClose: () => 
     context.font = "700 11px system-ui, sans-serif";
     context.fillText(`${bar.metres} m`, 4, -6);
     context.restore();
-  }, [plan, image, markers, measure]);
+  }, [plan, image, markers, measure, markerSize]);
 
   useEffect(() => { drawRef.current = draw; scheduleDraw(); }, [draw, scheduleDraw]);
 
@@ -461,6 +494,12 @@ export function MapPlanViewer({ map, onClose }: { map: MapEntry; onClose: () => 
                 </ul>
               </section>
               <section className="map-legend-section">
+                <div className="map-plan-sizes" role="group" aria-label="Taille des repères">
+                  <span>Repères</span>
+                  <div className="map-segmented">
+                    {(Object.keys(MARKER_SIZES) as MarkerSize[]).map((size) => <button key={size} type="button" aria-pressed={markerSize === size} onClick={() => setMarkerSize(size)}>{MARKER_SIZE_LABELS[size]}</button>)}
+                  </div>
+                </div>
                 <label className="map-switch"><input type="checkbox" checked={showPotential} onChange={(event) => setShowPotential(event.target.checked)} /> Emplacements possibles (toutes graines)</label>
                 <label className="map-switch"><input type="checkbox" checked={playable} onChange={(event) => setPlayable(event.target.checked)} /> Version jouable (7 générateurs)</label>
                 {added ? <p className="map-plan-note">{playable

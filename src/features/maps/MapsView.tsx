@@ -1,5 +1,5 @@
 import { lazy, Suspense, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
-import { mapAssetsBaseUrl, mapAssetUrl } from "../../app/map-viewer/assets.js";
+import { mapAssetsBaseUrl, mapThumbnailUrl } from "../../app/map-viewer/assets.js";
 import {
   DEFAULT_MAP_FILTERS, filterMaps, formatMetres, LAYOUT_LABELS, mapDisplayName, mapPerimeter, realmName, realms, SORT_LABELS, STATUS_LABELS,
   variantLabel, variantStatGroups, variantWarnings, type MapEntry, type MapFilters, type MapSort, type MapsManifest, type MapVariant,
@@ -80,7 +80,7 @@ export function MapsView() {
         <label className="maps-toggle"><input type="checkbox" checked={filters.onlyAvailable} onChange={(event) => update({ onlyAvailable: event.target.checked })} /> Seulement les maps consultables</label>
         <span className="maps-count" aria-live="polite">{visible.length} map{visible.length > 1 ? "s" : ""}</span>
       </div>
-      {!assetsAvailable ? <p className="maps-notice">Les modèles 3D et les illustrations de Dead by Daylight ne sont pas publiés avec le site : le visualiseur 3D reste disponible en développement local (<code>npm run dev</code>). Le plan 2D, dessiné par l'outil, est consultable ici.</p> : null}
+      {!assetsAvailable ? <p className="maps-notice">Les modèles et textures 3D de Dead by Daylight ne sont pas publiés avec le site : le visualiseur 3D reste disponible en développement local (<code>npm run dev</code>). Le plan 2D, dessiné par l'outil, est consultable ici.</p> : null}
       {filters.layout !== "all" || filters.floors !== "all" ? <p className="maps-hint">Les filtres Intérieur / Extérieur et Étages ne s'appliquent qu'aux maps déjà converties.</p> : null}
 
       {visible.length === 0 ? <p className="maps-empty">Aucune map ne correspond à ces filtres.</p> : <ul className="maps-grid">
@@ -96,7 +96,7 @@ export function MapsView() {
 function MapThumbnail({ map, className }: { map: MapEntry; className: string }) {
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
-  const url = mapAssetUrl(map.thumbnail);
+  const url = mapThumbnailUrl(map.thumbnail);
   return <div className={`${className}${loaded ? " loaded" : ""}`}>
     {url && !failed ? <img src={url} alt="" loading="lazy" decoding="async" onLoad={() => setLoaded(true)} onError={() => setFailed(true)} /> : <span aria-hidden="true">{mapDisplayName(map).slice(0, 1)}</span>}
   </div>;

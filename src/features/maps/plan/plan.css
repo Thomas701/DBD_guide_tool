@@ -9,6 +9,8 @@
 .map-plan-seed .map-tool:disabled { opacity: 0.45; cursor: default; }
 .map-plan .map-legend > header small { color: #8d969c; font-size: 0.72rem; }
 .map-plan-heading { font-size: 0.8rem; }
+.map-plan-sizes { display: flex; gap: 8px; align-items: center; justify-content: space-between; color: #c8cdd0; font-size: 0.8rem; }
+.map-plan-sizes .map-segmented button { min-height: 28px; padding: 0 8px; font-size: 0.74rem; }
 .map-plan-note { margin: 0; color: #e8d6a8; font-size: 0.76rem; line-height: 1.4; }
 .map-plan-terrain { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; color: #c8cdd0; font-size: 0.76rem; }
 .map-plan-terrain li { display: flex; gap: 8px; align-items: center; }

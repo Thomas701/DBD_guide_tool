@@ -39,6 +39,9 @@ try {
   await page.goto(`http://127.0.0.1:${server.httpServer.address().port}`);
   await page.getByRole("button", { name: /Maps$/ }).click();
   await page.locator(".map-card").first().waitFor();
+  // Map icons are published with the site (public/map-thumbnails).
+  await page.locator(".map-card-image.loaded img").first().waitFor({ timeout: 30_000 });
+  assert.match(await page.locator(".map-card-image img").first().getAttribute("src"), /map-thumbnails\//);
   await page.getByRole("searchbox").fill(target.id);
   assert.match(await page.locator(".map-card").first().innerText(), /Plan 2D/);
   await page.locator(".map-card").first().click();
@@ -107,6 +110,9 @@ try {
   await canvas.hover({ position: { x: 700, y: 450 } });
   await page.mouse.wheel(0, -400);
   assert.equal(await page.evaluate(() => window.scrollY), 0);
+  await page.mouse.wheel(0, -400);
+  if (screenshots) await page.screenshot({ path: join(screenshots, "plan-zoom.png") });
+  await page.getByRole("button", { name: "Grands" }).click();
   await page.getByRole("button", { name: "Mesurer" }).click();
   await canvas.click({ position: { x: 600, y: 450 } });
   await canvas.click({ position: { x: 800, y: 450 } });

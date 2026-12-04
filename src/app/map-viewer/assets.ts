@@ -12,6 +12,12 @@ export function mapAssetsBaseUrl(): string | null {
   return import.meta.env.DEV ? `${import.meta.env.BASE_URL}map-assets/` : null;
 }
 
+/** Map icon: published with the site (map-thumbnails/…) or served with the local map files (_thumbnails/…). */
+export function mapThumbnailUrl(path: string | null): string | null {
+  if (path?.startsWith("map-thumbnails/")) return `${import.meta.env.BASE_URL}${path}`;
+  return mapAssetUrl(path);
+}
+
 export function mapAssetUrl(path: string | null): string | null {
   const base = mapAssetsBaseUrl();
   return base && path ? `${base}${path}` : null;

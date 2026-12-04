@@ -9,7 +9,8 @@ Visualiseur 3D et vue tactique 2D des maps procédurales de Dead by Daylight, av
   Git), sont servis uniquement par le serveur de développement et ne sont jamais copiés dans la version publiée.
   Voir [HOSTING.md](HOSTING.md).
 - Le site publié liste les maps et leurs statistiques (métadonnées du manifeste) et propose le **plan 2D** de
-  chaque map (dessiné par l'outil, 1 000 graines pré-générées), sans 3D ni illustrations. Voir « Plan 2D » ci-dessous.
+  chaque map (dessiné par l'outil, 1 000 graines pré-générées) avec l'icône de la map, sans 3D. Voir « Plan 2D »
+  ci-dessous.
 
 ## Chaîne de traitement
 

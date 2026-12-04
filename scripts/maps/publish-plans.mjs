@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 /**
- * Copies the built 2D plans (.data/maps/web/<Map>/plan/) into public/map-plans/<Map>/, the only map files
- * published with the site, then refreshes the manifest.
+ * Copies the built 2D plans (.data/maps/web/<Map>/plan/) into public/map-plans/<Map>/ and the map icons
+ * (.data/maps/web/_thumbnails/<Map>.webp, 384 px) into public/map-thumbnails/: the only map files published with
+ * the site. Then refresh the manifest.
  *
  *   node scripts/maps/publish-plans.mjs [--maps Mtr_Level_1,…]
  *
  * A plan holds no texture, no model and no game illustration: schematic sprites drawn by the tool from the
- * collision used for movement, and the placements of pre-generated seeds (docs/maps/HOSTING.md). The 3D files,
- * icons and thumbnails stay in .data/maps/web (local only).
+ * collision used for movement, and the placements of pre-generated seeds (docs/maps/HOSTING.md). The 3D files
+ * (geometry, textures) stay in .data/maps/web (local only).
  */
 import { existsSync } from "node:fs";
 import { copyFile, mkdir, readdir, readFile, rm } from "node:fs/promises";
@@ -30,6 +31,14 @@ export async function publishPlans({ root, maps = null }) {
     await mkdir(join(target, id), { recursive: true });
     for (const file of FILES) await copyFile(join(source, file), join(target, id, file));
     published.push(id);
+  }
+  // Map icons, published like the perk and killer icons of the site (validated by the project owner, 2026-12-04).
+  const thumbnails = join(webRoot, "_thumbnails");
+  if (existsSync(thumbnails)) {
+    await mkdir(join(root, "public/map-thumbnails"), { recursive: true });
+    for (const file of (await readdir(thumbnails)).filter((name) => name.endsWith(".webp") && (!maps || maps.includes(name.replace(/\.webp$/, ""))))) {
+      await copyFile(join(thumbnails, file), join(root, "public/map-thumbnails", file));
+    }
   }
   return published;
 }

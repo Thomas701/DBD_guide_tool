@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "gameVersion": "10.3.0",
-  "generatedAt": "2026-12-03",
-  "assetsNotice": "Les modèles, textures et illustrations proviennent de Dead by Daylight (© Behaviour Interactive). Ils ne sont pas publiés avec le site.",
+  "generatedAt": "2026-12-04",
+  "assetsNotice": "Les illustrations des maps proviennent de Dead by Daylight (© Behaviour Interactive). Les modèles et textures 3D ne sont pas publiés avec le site.",
   "maps": [
     {
       "id": "Asy_Chapel",
@@ -18,7 +18,7 @@
       "dlc": "Guam",
       "licensed": false,
       "package": "DeadByDaylight/Content/ProceduralLevelGeneration/TiledMaps/Completed/04-Asylum/Asy_Chapel",
-      "thumbnail": "_thumbnails/Asy_Chapel.webp",
+      "thumbnail": "map-thumbnails/Asy_Chapel.webp",
       "generationLimits": {
         "hooks": [
           6,
@@ -368,7 +368,7 @@
       "dlc": "lastBreath",
       "licensed": false,
       "package": "DeadByDaylight/Content/ProceduralLevelGeneration/TiledMaps/Completed/04-Asylum/Asy_Asylum",
-      "thumbnail": "_thumbnails/Asy_Asylum.webp",
+      "thumbnail": "map-thumbnails/Asy_Asylum.webp",
       "generationLimits": {
         "hooks": [
           7,
@@ -731,7 +731,7 @@
       "dlc": null,
       "licensed": false,
       "package": "DeadByDaylight/Content/ProceduralLevelGeneration/TiledMaps/Completed/02-Junkyard/Jnk_Garage",
-      "thumbnail": "_thumbnails/Jnk_Garage.webp",
+      "thumbnail": "map-thumbnails/Jnk_Garage.webp",
       "generationLimits": {
         "hooks": [
           8,
@@ -1079,7 +1079,7 @@
       "dlc": null,
       "licensed": false,
       "package": "DeadByDaylight/Content/ProceduralLevelGeneration/TiledMaps/Completed/02-Junkyard/Jnk_Lodge",
-      "thumbnail": "_thumbnails/Jnk_Lodge.webp",
+      "thumbnail": "map-thumbnails/Jnk_Lodge.webp",
       "generationLimits": {
         "hooks": [
           8,
@@ -1427,7 +1427,7 @@
       "dlc": null,
       "licensed": false,
       "package": "DeadByDaylight/Content/ProceduralLevelGeneration/TiledMaps/Completed/02-Junkyard/Jnk_Office",
-      "thumbnail": "_thumbnails/Jnk_Office.webp",
+      "thumbnail": "map-thumbnails/Jnk_Office.webp",
       "generationLimits": {
         "hooks": [
           7,
@@ -1775,7 +1775,7 @@
       "dlc": null,
       "licensed": false,
       "package": "DeadByDaylight/Content/ProceduralLevelGeneration/TiledMaps/Completed/02-Junkyard/Jnk_Scrapyard",
-      "thumbnail": "_thumbnails/Jnk_Scrapyard.webp",
+      "thumbnail": "map-thumbnails/Jnk_Scrapyard.webp",
       "generationLimits": {
         "hooks": [
           6,
@@ -2114,7 +2114,7 @@
       "dlc": null,
       "licensed": false,
       "package": "DeadByDaylight/Content/ProceduralLevelGeneration/TiledMaps/Completed/02-Junkyard/Jnk_GasStation",
-      "thumbnail": "_thumbnails/jnk_gasstation.webp",
+      "thumbnail": "map-thumbnails/jnk_gasstation.webp",
       "generationLimits": {
         "hooks": [
           8,
@@ -2461,7 +2461,7 @@
       "dlc": "Ion",
       "licensed": false,
       "package": "DeadByDaylight/Content/ProceduralLevelGeneration/TiledMaps/Completed/18-Ion/Ion_level_01",
-      "thumbnail": "_thumbnails/Ion_Level_01.webp",
+      "thumbnail": "map-thumbnails/Ion_Level_01.webp",
       "generationLimits": {
         "hooks": [
           10,
@@ -2829,7 +2829,7 @@
       "dlc": "Ion",
       "licensed": false,
       "package": "DeadByDaylight/Content/ProceduralLevelGeneration/TiledMaps/Completed/18-Ion/Ion_Shack",
-      "thumbnail": "_thumbnails/Ion_Shack.webp",
+      "thumbnail": "map-thumbnails/Ion_Shack.webp",
       "generationLimits": {
         "hooks": [
           10,
@@ -3168,7 +3168,7 @@
       "dlc": null,
       "licensed": false,
       "package": "DeadByDaylight/Content/ProceduralLevelGeneration/TiledMaps/Completed/03-Farm/Frm_Farmhouse",
-      "thumbnail": "_thumbnails/Frm_Farmhouse.webp",
+      "thumbnail": "map-thumbnails/Frm_Farmhouse.webp",
       "generationLimits": {
         "hooks": [
           7,
@@ -3536,7 +3536,7 @@
       "dlc": null,
       "licensed": false,
       "package": "DeadByDaylight/Content/ProceduralLevelGeneration/TiledMaps/Completed/03-Farm/Frm_Silo",
-      "thumbnail": "_thumbnails/Frm_Silo.webp",
+      "thumbnail": "map-thumbnails/Frm_Silo.webp",
       "generationLimits": {
         "hooks": [
           7,
@@ -3904,7 +3904,7 @@
       "dlc": null,
       "licensed": false,
       "package": "DeadByDaylight/Content/ProceduralLevelGeneration/TiledMaps/Completed/03-Farm/Frm_Slaughterhouse",
-      "thumbnail": "_thumbnails/Frm_Slaughterhouse.webp",
+      "thumbnail": "map-thumbnails/Frm_Slaughterhouse.webp",
       "generationLimits": {
         "hooks": [
           6,
@@ -4261,7 +4261,7 @@
       "dlc": null,
       "licensed": false,
       "package": "DeadByDaylight/Content/ProceduralLevelGeneration/TiledMaps/Completed/03-Farm/Frm_Cornfield",
-      "thumbnail": "_thumbnails/Frm_CornField.webp",
+      "thumbnail": "map-thumbnails/Frm_CornField.webp",
       "generationLimits": {
         "hooks": [
           8,
@@ -4620,7 +4620,7 @@
       "dlc": null,
       "licensed": false,
       "package": "DeadByDaylight/Content/ProceduralLevelGeneration/TiledMaps/Completed/03-Farm/Frm_Barn",
-      "thumbnail": "_thumbnails/Frm_Barn.webp",
+      "thumbnail": "map-thumbnails/Frm_Barn.webp",
       "generationLimits": {
         "hooks": [
           8,
@@ -4963,7 +4963,7 @@
       "dlc": "Quantum",
       "licensed": false,
       "package": "DeadByDaylight/Content/ProceduralLevelGeneration/TiledMaps/Completed/21-Umbra/Uba_Level_01",
-      "thumbnail": "_thumbnails/Uba_Level_01.webp",
+      "thumbnail": "map-thumbnails/Uba_Level_01.webp",
       "generationLimits": {
         "hooks": [
           11,
@@ -5306,7 +5306,7 @@
       "dlc": "Wormhole",
       "licensed": true,
       "package": "DeadByDaylight/Content/ProceduralLevelGeneration/TiledMaps/Completed/22-Wormhole/Wrm_Level_01",
-      "thumbnail": "_thumbnails/Wrm_Level_01.webp",
+      "thumbnail": "map-thumbnails/Wrm_Level_01.webp",
       "generationLimits": {
         "hooks": [
           11,
@@ -5647,7 +5647,7 @@
       "dlc": "boreal",
       "licensed": false,
       "package": "DeadByDaylight/Content/ProceduralLevelGeneration/TiledMaps/Completed/08-Boreal/Brl_MaHouse",
-      "thumbnail": "_thumbnails/Brl_MaHouse.webp",
+      "thumbnail": "map-thumbnails/Brl_MaHouse.webp",
       "generationLimits": {
         "hooks": [
           8,
@@ -5990,7 +5990,7 @@
       "dlc": "mali",
       "licensed": false,
       "package": "DeadByDaylight/Content/ProceduralLevelGeneration/TiledMaps/Completed/08-Boreal/Brl_Temple",
-      "thumbnail": "_thumbnails/Brl_Temple.webp",
+      "thumbnail": "map-thumbnails/Brl_Temple.webp",
       "generationLimits": {
         "hooks": [
           8,
@@ -6375,7 +6375,7 @@
       "dlc": "Meteor",
       "licensed": false,
       "package": "DeadByDaylight/Content/ProceduralLevelGeneration/TiledMaps/Completed/19-Meteor/Mtr_Level_1",
-      "thumbnail": "_thumbnails/Mtr_Level_1.webp",
+      "thumbnail": "map-thumbnails/Mtr_Level_1.webp",
       "generationLimits": {
         "hooks": [
           8,
@@ -6743,7 +6743,7 @@
       "dlc": "Applepie",
       "licensed": true,
       "package": "DeadByDaylight/Content/ProceduralLevelGeneration/TiledMaps/Completed/23-Applepie/Apl_Shack",
-      "thumbnail": "_thumbnails/Apl_Shack.webp",
+      "thumbnail": "map-thumbnails/Apl_Shack.webp",
       "generationLimits": {
         "hooks": [
           10,
@@ -7082,7 +7082,7 @@
       "dlc": "Applepie",
       "licensed": true,
       "package": "DeadByDaylight/Content/ProceduralLevelGeneration/TiledMaps/Completed/23-Applepie/Apl_Level_02",
-      "thumbnail": "_thumbnails/Apl_Level_02.webp",
+      "thumbnail": "map-thumbnails/Apl_Level_02.webp",
       "generationLimits": {
         "hooks": [
           13,
@@ -7424,7 +7424,7 @@
       "dlc": "Applepie",
       "licensed": false,
       "package": "DeadByDaylight/Content/ProceduralLevelGeneration/TiledMaps/Completed/23-Applepie/Apl_Level_01",
-      "thumbnail": "_thumbnails/Apl_Level_01.webp",
+      "thumbnail": "map-thumbnails/Apl_Level_01.webp",
       "generationLimits": {
         "hooks": [
           13,
@@ -7787,7 +7787,7 @@
       "dlc": "sparkofMadness",
       "licensed": false,
       "package": "DeadByDaylight/Content/ProceduralLevelGeneration/TiledMaps/Completed/07-Hospital/Hos_Treatment",
-      "thumbnail": "_thumbnails/hos_treatment.webp",
+      "thumbnail": "map-thumbnails/hos_treatment.webp",
       "generationLimits": {
         "hooks": [
           8,
@@ -8138,7 +8138,7 @@
       "dlc": null,
       "licensed": false,
       "package": "DeadByDaylight/Content/ProceduralLevelGeneration/TiledMaps/Completed/01-Industrial/Ind_Foundry02",
-      "thumbnail": "_thumbnails/Ind_Foundry02.webp",
+      "thumbnail": "map-thumbnails/Ind_Foundry02.webp",
       "generationLimits": {
         "hooks": [
           8,
@@ -8508,7 +8508,7 @@
       "dlc": null,
       "licensed": false,
       "package": "DeadByDaylight/Content/ProceduralLevelGeneration/TiledMaps/Completed/01-Industrial/Ind_Foundry",
-      "thumbnail": "_thumbnails/Ind_Foundry.webp",
+      "thumbnail": "map-thumbnails/Ind_Foundry.webp",
       "generationLimits": {
         "hooks": [
           8,
@@ -8878,7 +8878,7 @@
       "dlc": null,
       "licensed": false,
       "package": "DeadByDaylight/Content/ProceduralLevelGeneration/TiledMaps/Completed/01-Industrial/Ind_CoalTower02",
-      "thumbnail": "_thumbnails/Ind_CoalTower02.webp",
+      "thumbnail": "map-thumbnails/Ind_CoalTower02.webp",
       "generationLimits": {
         "hooks": [
           6,
@@ -9246,7 +9246,7 @@
       "dlc": null,
       "licensed": false,
       "package": "DeadByDaylight/Content/ProceduralLevelGeneration/TiledMaps/Completed/01-Industrial/Ind_CoalTower",
-      "thumbnail": "_thumbnails/Ind_CoalTower.webp",
+      "thumbnail": "map-thumbnails/Ind_CoalTower.webp",
       "generationLimits": {
         "hooks": [
           6,
@@ -9614,7 +9614,7 @@
       "dlc": null,
       "licensed": false,
       "package": "DeadByDaylight/Content/ProceduralLevelGeneration/TiledMaps/Completed/01-Industrial/Ind_Mine02",
-      "thumbnail": "_thumbnails/Ind_Mine02.webp",
+      "thumbnail": "map-thumbnails/Ind_Mine02.webp",
       "generationLimits": {
         "hooks": [
           7,
@@ -9962,7 +9962,7 @@
       "dlc": null,
       "licensed": false,
       "package": "DeadByDaylight/Content/ProceduralLevelGeneration/TiledMaps/Completed/01-Industrial/Ind_Mine",
-      "thumbnail": "_thumbnails/Ind_Mine.webp",
+      "thumbnail": "map-thumbnails/Ind_Mine.webp",
       "generationLimits": {
         "hooks": [
           7,
@@ -10310,7 +10310,7 @@
       "dlc": null,
       "licensed": false,
       "package": "DeadByDaylight/Content/ProceduralLevelGeneration/TiledMaps/Completed/01-Industrial/Ind_Forest02",
-      "thumbnail": "_thumbnails/Ind_Forest02.webp",
+      "thumbnail": "map-thumbnails/Ind_Forest02.webp",
       "generationLimits": {
         "hooks": [
           8,
@@ -10673,7 +10673,7 @@
       "dlc": null,
       "licensed": false,
       "package": "DeadByDaylight/Content/ProceduralLevelGeneration/TiledMaps/Completed/01-Industrial/Ind_Forest",
-      "thumbnail": "_thumbnails/Ind_Forest.webp",
+      "thumbnail": "map-thumbnails/Ind_Forest.webp",
       "generationLimits": {
         "hooks": [
           8,
@@ -11026,7 +11026,7 @@
       "dlc": null,
       "licensed": false,
       "package": "DeadByDaylight/Content/ProceduralLevelGeneration/TiledMaps/Completed/01-Industrial/Ind_Storehouse02",
-      "thumbnail": "_thumbnails/Ind_Storehouse02.webp",
+      "thumbnail": "map-thumbnails/Ind_Storehouse02.webp",
       "generationLimits": {
         "hooks": [
           7,
@@ -11369,7 +11369,7 @@
       "dlc": null,
       "licensed": false,
       "package": "DeadByDaylight/Content/ProceduralLevelGeneration/TiledMaps/Completed/01-Industrial/Ind_Storehouse",
-      "thumbnail": "_thumbnails/ind_storehouse.webp",
+      "thumbnail": "map-thumbnails/ind_storehouse.webp",
       "generationLimits": {
         "hooks": [
           7,
@@ -11712,7 +11712,7 @@
       "dlc": "Qatar",
       "licensed": true,
       "package": "DeadByDaylight/Content/ProceduralLevelGeneration/TiledMaps/Completed/14-Qatar/Qat_Lab",
-      "thumbnail": "_thumbnails/Qat_Lab.webp",
+      "thumbnail": "map-thumbnails/Qat_Lab.webp",
       "generationLimits": {
         "hooks": [
           7,
@@ -12060,7 +12060,7 @@
       "dlc": "Quantum",
       "licensed": false,
       "package": "DeadByDaylight/Content/ProceduralLevelGeneration/TiledMaps/Completed/20-Quantum/Qtm_Level_01",
-      "thumbnail": "_thumbnails/Qtm_Level_01.webp",
+      "thumbnail": "map-thumbnails/Qtm_Level_01.webp",
       "generationLimits": {
         "hooks": [
           9,
@@ -12423,7 +12423,7 @@
       "dlc": "Churros",
       "licensed": false,
       "package": "DeadByDaylight/Content/ProceduralLevelGeneration/TiledMaps/Completed/20-Quantum/Qtm_Level_02",
-      "thumbnail": "_thumbnails/Qtm_Level_02.webp",
+      "thumbnail": "map-thumbnails/Qtm_Level_02.webp",
       "generationLimits": {
         "hooks": [
           -1,
@@ -12818,7 +12818,7 @@
       "dlc": "fleshAndMud",
       "licensed": false,
       "package": "DeadByDaylight/Content/ProceduralLevelGeneration/TiledMaps/Completed/06-Swamp/Swp_PaleRose",
-      "thumbnail": "_thumbnails/Swp_PaleRose.webp",
+      "thumbnail": "map-thumbnails/Swp_PaleRose.webp",
       "generationLimits": {
         "hooks": [
           9,
@@ -13159,7 +13159,7 @@
       "dlc": "fleshAndMud",
       "licensed": false,
       "package": "DeadByDaylight/Content/ProceduralLevelGeneration/TiledMaps/Completed/06-Swamp/Swp_GrimPantry",
-      "thumbnail": "_thumbnails/Swp_GrimPantry.webp",
+      "thumbnail": "map-thumbnails/Swp_GrimPantry.webp",
       "generationLimits": {
         "hooks": [
           9,
@@ -13500,7 +13500,7 @@
       "dlc": "Mali",
       "licensed": false,
       "package": "DeadByDaylight/Content/ProceduralLevelGeneration/TiledMaps/Completed/13-Kenya/Kny_Cottage03",
-      "thumbnail": "_thumbnails/Kny_Cottage03.webp",
+      "thumbnail": "map-thumbnails/Kny_Cottage03.webp",
       "generationLimits": {
         "hooks": [
           8,
@@ -13850,7 +13850,7 @@
       "dlc": "Mali",
       "licensed": false,
       "package": "DeadByDaylight/Content/ProceduralLevelGeneration/TiledMaps/Completed/13-Kenya/Kny_Cottage02",
-      "thumbnail": "_thumbnails/Kny_Cottage02.webp",
+      "thumbnail": "map-thumbnails/Kny_Cottage02.webp",
       "generationLimits": {
         "hooks": [
           8,
@@ -14200,7 +14200,7 @@
       "dlc": "Mali",
       "licensed": false,
       "package": "DeadByDaylight/Content/ProceduralLevelGeneration/TiledMaps/Completed/13-Kenya/Kny_Cottage",
-      "thumbnail": "_thumbnails/Kny_Cottage.webp",
+      "thumbnail": "map-thumbnails/Kny_Cottage.webp",
       "generationLimits": {
         "hooks": [
           8,
@@ -14550,7 +14550,7 @@
       "dlc": "Gelato",
       "licensed": false,
       "package": "DeadByDaylight/Content/ProceduralLevelGeneration/TiledMaps/Completed/24-Gelato/Glo_Level_01",
-      "thumbnail": "_thumbnails/Glo_Level_01.webp",
+      "thumbnail": "map-thumbnails/Glo_Level_01.webp",
       "generationLimits": {
         "hooks": [
           9,
@@ -14898,7 +14898,7 @@
       "dlc": "haiti",
       "licensed": false,
       "package": "DeadByDaylight/Content/ProceduralLevelGeneration/TiledMaps/Completed/12-Haiti/Hti_Manor02",
-      "thumbnail": "_thumbnails/Hti_Manor02.webp",
+      "thumbnail": "map-thumbnails/Hti_Manor02.webp",
       "generationLimits": {
         "hooks": [
           8,
@@ -15248,7 +15248,7 @@
       "dlc": "haiti",
       "licensed": false,
       "package": "DeadByDaylight/Content/ProceduralLevelGeneration/TiledMaps/Completed/12-Haiti/Hti_Manor",
-      "thumbnail": "_thumbnails/Hti_Manor.webp",
+      "thumbnail": "map-thumbnails/Hti_Manor.webp",
       "generationLimits": {
         "hooks": [
           8,
@@ -15594,7 +15594,7 @@
       "dlc": "sweden",
       "licensed": false,
       "package": "DeadByDaylight/Content/ProceduralLevelGeneration/TiledMaps/Completed/12-Haiti/Hti_Shrine02",
-      "thumbnail": "_thumbnails/Hti_Shrine02.webp",
+      "thumbnail": "map-thumbnails/Hti_Shrine02.webp",
       "generationLimits": {
         "hooks": [
           6,
@@ -15933,7 +15933,7 @@
       "dlc": "sweden",
       "licensed": false,
       "package": "DeadByDaylight/Content/ProceduralLevelGeneration/TiledMaps/Completed/12-Haiti/Hti_Shrine",
-      "thumbnail": "_thumbnails/Hti_Shrine.webp",
+      "thumbnail": "map-thumbnails/Hti_Shrine.webp",
       "generationLimits": {
         "hooks": [
           6,
@@ -16276,7 +16276,7 @@
       "dlc": "Quiche",
       "licensed": false,
       "package": "DeadByDaylight/Content/ProceduralLevelGeneration/TiledMaps/Completed/25-Quiche/Qui_Level_01",
-      "thumbnail": "_thumbnails/Qui_Level_01.webp",
+      "thumbnail": "map-thumbnails/Qui_Level_01.webp",
       "generationLimits": {
         "hooks": [
           10,
@@ -16619,7 +16619,7 @@
       "dlc": null,
       "licensed": true,
       "package": "DeadByDaylight/Content/ProceduralLevelGeneration/TiledMaps/Completed/17-Eclipse/Ecl_Level_01",
-      "thumbnail": "_thumbnails/Ecl_Level_01.webp",
+      "thumbnail": "map-thumbnails/Ecl_Level_01.webp",
       "generationLimits": {
         "hooks": [
           14,
@@ -16980,7 +16980,7 @@
       "dlc": null,
       "licensed": true,
       "package": "DeadByDaylight/Content/ProceduralLevelGeneration/TiledMaps/Completed/17-Eclipse/Ecl_Level_WestSide",
-      "thumbnail": "_thumbnails/Ecl_Level_WestSide.webp",
+      "thumbnail": "map-thumbnails/Ecl_Level_WestSide.webp",
       "generationLimits": {
         "hooks": [
           14,
@@ -17339,7 +17339,7 @@
       "dlc": null,
       "licensed": true,
       "package": "DeadByDaylight/Content/ProceduralLevelGeneration/TiledMaps/Completed/16-Wales/Wal_Level_01",
-      "thumbnail": "_thumbnails/Wal_Level_01.webp",
+      "thumbnail": "map-thumbnails/Wal_Level_01.webp",
       "generationLimits": {
         "hooks": [
           14,
@@ -17691,7 +17691,7 @@
       "dlc": "Sandman",
       "licensed": true,
       "package": "DeadByDaylight/Content/ProceduralLevelGeneration/TiledMaps/Completed/09-England/Eng_Street_01",
-      "thumbnail": "_thumbnails/eng_street_01.webp",
+      "thumbnail": "map-thumbnails/eng_street_01.webp",
       "generationLimits": {
         "hooks": [
           7,
@@ -18048,7 +18048,7 @@
       "dlc": "Sandman",
       "licensed": true,
       "package": "DeadByDaylight/Content/ProceduralLevelGeneration/TiledMaps/Completed/09-England/Eng_Street_02",
-      "thumbnail": "_thumbnails/eng_street_02.webp",
+      "thumbnail": "map-thumbnails/eng_street_02.webp",
       "generationLimits": {
         "hooks": [
           7,
@@ -18404,7 +18404,7 @@
       "dlc": "Sandman",
       "licensed": true,
       "package": "DeadByDaylight/Content/ProceduralLevelGeneration/TiledMaps/Completed/09-England/Eng_Street_03",
-      "thumbnail": "_thumbnails/eng_street_03.webp",
+      "thumbnail": "map-thumbnails/eng_street_03.webp",
       "generationLimits": {
         "hooks": [
           7,
@@ -18760,7 +18760,7 @@
       "dlc": "Sandman",
       "licensed": true,
       "package": "DeadByDaylight/Content/ProceduralLevelGeneration/TiledMaps/Completed/09-England/Eng_Street_04",
-      "thumbnail": "_thumbnails/eng_street_04.webp",
+      "thumbnail": "map-thumbnails/eng_street_04.webp",
       "generationLimits": {
         "hooks": [
           7,
@@ -19118,7 +19118,7 @@
       "dlc": "Sandman",
       "licensed": true,
       "package": "DeadByDaylight/Content/ProceduralLevelGeneration/TiledMaps/Completed/09-England/Eng_Street_05",
-      "thumbnail": "_thumbnails/eng_street_05.webp",
+      "thumbnail": "map-thumbnails/eng_street_05.webp",
       "generationLimits": {
         "hooks": [
           7,
@@ -19475,7 +19475,7 @@
       "dlc": "Ukraine",
       "licensed": false,
       "package": "DeadByDaylight/Content/ProceduralLevelGeneration/TiledMaps/Completed/15-Ukraine/Ukr_Saloon",
-      "thumbnail": "_thumbnails/Ukr_Saloon.webp",
+      "thumbnail": "map-thumbnails/Ukr_Saloon.webp",
       "generationLimits": {
         "hooks": [
           6,
@@ -19822,7 +19822,7 @@
       "dlc": "Finland",
       "licensed": true,
       "package": "DeadByDaylight/Content/ProceduralLevelGeneration/TiledMaps/Completed/10-Finland/Fin_Hideout",
-      "thumbnail": "_thumbnails/Fin_Hideout.webp",
+      "thumbnail": "map-thumbnails/Fin_Hideout.webp",
       "generationLimits": {
         "hooks": [
           10,

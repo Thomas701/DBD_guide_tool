@@ -42,6 +42,8 @@ export async function buildManifest({ root, out, webRoot, gameVersion, docs = jo
       const target = join(webRoot, thumbnail);
       if (!existsSync(target)) await sharp(icon).resize({ width: 384, withoutEnlargement: true }).webp({ quality: 80 }).toFile(target);
     }
+    // Icon published with the site (scripts/maps/publish-plans.mjs): path relative to the site root.
+    if (existsSync(join(root, "public/map-thumbnails", `${id}.webp`))) thumbnail = `map-thumbnails/${id}.webp`;
     const variants = await readVariants(join(webRoot, id));
     const coverage = Math.max(0, ...variants.map((variant) => variant.stats.coverage?.ratio ?? 0));
     maps.push({
@@ -68,7 +70,7 @@ export async function buildManifest({ root, out, webRoot, gameVersion, docs = jo
     schemaVersion: MANIFEST_SCHEMA_VERSION,
     gameVersion,
     generatedAt: new Date().toISOString().slice(0, 10),
-    assetsNotice: "Les modèles, textures et illustrations proviennent de Dead by Daylight (© Behaviour Interactive). Ils ne sont pas publiés avec le site.",
+    assetsNotice: "Les illustrations des maps proviennent de Dead by Daylight (© Behaviour Interactive). Les modèles et textures 3D ne sont pas publiés avec le site.",
     maps,
   };
   await mkdir(resolve(out, ".."), { recursive: true });

@@ -5,7 +5,8 @@
 | Élément | Où | Publié avec le site |
 | --- | --- | --- |
 | Manifeste (`src/data/generated/maps-manifest.json`) : noms, royaumes, statistiques mesurées | dépôt Git | oui (métadonnées) |
-| Géométrie, placements, textures, illustrations (`.data/maps/web`) | disque local | **non** |
+| Géométrie, placements, textures (`.data/maps/web`) | disque local | **non** |
+| Icônes des maps (`public/map-thumbnails/<map>.webp`, 384 px) | dépôt Git | **oui** (comme les icônes de perks et de killers, validé le 2026-12-04) |
 | Exports bruts (`.data/maps/raw`, `maps/`) et archives du jeu | disque local | **non** |
 | Navigation et occultants (`nav.bin`, `vis.bin`, `nav.json`) dérivés des collisions du jeu | `.data/maps/web` | **non** (même règle que la géométrie) |
 | Collisions brutes (`.data/maps/collision`) et configurations légères (`.data/maps/layouts`) | disque local | **non** |
@@ -27,7 +28,9 @@ projet. Il ne contient **aucun modèle, aucune texture, aucune illustration** du
 - `plan.json` : identifiants de classes, matrices de placement et choix de chaque graine (tuiles, emplacements
   actifs, objets), plus les emplacements possibles et leur fréquence.
 
-Les vignettes des maps (illustrations du jeu) restent locales. Publication :
+Les icônes des maps (illustrations du jeu, 384 px, ≈ 16 Ko chacune) sont publiées dans `public/map-thumbnails/`, au
+même titre que les icônes de perks et de killers du site (validé par le propriétaire du projet le 2026-12-04).
+Publication :
 
 ```bash
 node scripts/maps/build-plan.mjs --all --jobs 4      # export (lecture seule) + plans dans .data/maps/web/<map>/plan
