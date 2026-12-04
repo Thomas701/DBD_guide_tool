@@ -145,6 +145,19 @@ par hauteur (la surface la plus haute l'emporte) ; les murs sont éclaircis et s
 lisibles. L'interrupteur « Couleurs de la map » de la légende revient à la palette schématique. Les boutons ⟲ 90° /
 90° ⟳ (touches `[` `]`) font pivoter le plan ; l'orientation est mémorisée par map.
 
+Fréquences (`src/services/map-plan/search.ts`, calculées dans le navigateur à partir de `summary.potential`) :
+
+- emplacements possibles : forme de leur catégorie en pointillés (apparitions : croix), part des graines occupées au
+  survol ;
+- carte de chaleur d'une catégorie : chaque emplacement diffuse sa fréquence (gaussienne de 3,5 m, cellules de 1 m),
+  échelle relative au maximum de la map (gamma 0,7) ; les pourcentages des emplacements sont écrits sans se
+  chevaucher, les plus fréquents d'abord ;
+- parcours de recherche de la trappe : étapes sur ses emplacements possibles, choisies pour couvrir 95 % de sa
+  probabilité dans un rayon de repérage réglable (8, 16 ou 24 m, valeur non officielle), puis réordonnées (2-opt) pour
+  réduire la distance moyenne avant de la trouver. L'ordre vaut pour toutes les graines ; le tracé entre deux étapes
+  contourne les obstacles ≥ 90 cm de la graine affichée (A* sur des cellules de 50 cm). La distance est mesurée à
+  plat : sur les maps à étages, une étape peut se trouver à un autre niveau.
+
 ### Chaîne
 
 ```bash

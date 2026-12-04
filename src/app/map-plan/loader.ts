@@ -5,6 +5,7 @@
  * colorizePlan, ~100 ms for a 1 280 × 1 152 plan) and kept in a small cache, so changing seed needs no download.
  */
 import { colorizePlan, composeData, gridRect, PLAN_SCHEMA_VERSION, type PlanFile, type PlanSeed, type PlanStyle } from "../../services/map-plan/plan.js";
+import { walkGrid, type WalkGrid } from "../../services/map-plan/search.js";
 
 export interface LoadedPlan {
   plan: PlanFile;
@@ -71,6 +72,12 @@ export function renderSeed(loaded: LoadedPlan, seed: PlanSeed, style: PlanStyle)
   if (!context) throw new Error("Canvas 2D indisponible.");
   context.putImageData(new ImageData(colored as Uint8ClampedArray<ArrayBuffer>, composed.width, composed.height), 0, 0);
   return canvas;
+}
+
+/** Walkable cells of a seed (for the walking paths of the search route): its layout without the colours. */
+export function seedWalkGrid(loaded: LoadedPlan, seed: PlanSeed): WalkGrid {
+  const composed = composeData(loaded.plan, { data: loaded.atlas.data, width: loaded.atlas.width }, seed);
+  return walkGrid(composed.data, composed.width, composed.height, gridRect(loaded.plan));
 }
 
 /** Last rendered seeds (a few MB each at most). */

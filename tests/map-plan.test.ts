@@ -10,6 +10,7 @@ import {
   colorizePlan, completeGenerators, composeData, countCategories, DEFAULT_PLAN_STYLE, defaultRules, expandSeed, multiply, planImageSize, planPosition, planYaw,
   playabilityIssues, seedObjects, seedPoints, spriteTransform, type PlanFile, type PlanSeed,
 } from "../src/services/map-plan/plan.js";
+import { findPath, heatGrid, heatPixels, pathLength, searchRoute, walkGrid } from "../src/services/map-plan/search.js";
 import { distanceMetres, fitView, pick, rotateView, scaleBar, toPlan, toScreen, zoomAt, type PlanView } from "../src/services/map-plan/view.js";
 
 const close = (actual: number, expected: number, epsilon = 1e-6) => assert.ok(Math.abs(actual - expected) < epsilon, `${actual} ≠ ${expected}`);
@@ -242,5 +243,64 @@ test("plans publiés : jouabilité recalculée identique à celle du build", { s
       assert.deepEqual(playabilityIssues(counts, plan.summary.rules), [...(seed.issues ?? [])], `${id} graine ${seed.seed}`);
       assert.equal(seedObjects(plan, seed).filter((object) => object.category === "generator").length, seed.g, `${id} graine ${seed.seed} : générateurs placés`);
     }
+  }
+});
+
+test("heat map peaks on the most frequent location", () => {
+  const bounds = { minX: -2000, maxX: 2000, minY: -2000, maxY: 2000 };
+  const grid = heatGrid(bounds, [{ p: [1000, 1000, 0], f: 0.8 }, { p: [-1000, -1000, 0], f: 0.2 }, { p: [0, 0, 0], f: 0 }]);
+  assert.equal(grid.width, 40);
+  let best = 0;
+  for (let index = 1; index < grid.values.length; index += 1) if (grid.values[index]! > grid.values[best]!) best = index;
+  // Cell of (1000, 1000): i = 30, j = 10.
+  assert.ok(Math.abs((best % grid.width) - 30) <= 1 && Math.abs(Math.floor(best / grid.width) - 10) <= 1, `hottest cell ${best % grid.width},${Math.floor(best / grid.width)}`);
+  const pixels = heatPixels(grid);
+  assert.ok(pixels[best * 4 + 3]! > 150, "the hottest cell is opaque");
+  assert.equal(pixels[(39 * grid.width) * 4 + 3], 0, "a far corner stays transparent");
+});
+
+test("search route visits the likely zones first and covers the target", () => {
+  const points = [
+    { p: [0, 0, 0] as const, f: 0.5 }, { p: [500, 0, 0] as const, f: 0.1 },
+    { p: [5000, 0, 0] as const, f: 0.3 }, { p: [-6000, 0, 0] as const, f: 0.1 }, { p: [9000, 0, 0] as const, f: 0 },
+  ];
+  const stops = searchRoute(points, 1000);
+  assert.deepEqual(stops[0]!.p, [0, 0, 0], "first stop on the most likely zone");
+  assert.ok(Math.abs(stops[0]!.cumulative - 0.6) < 1e-9, "the first stop covers its neighbour within reach");
+  assert.deepEqual(stops[1]!.p, [5000, 0, 0]);
+  assert.ok(stops.at(-1)!.cumulative >= 0.95);
+  for (let index = 1; index < stops.length; index += 1) assert.ok(stops[index]!.cumulative > stops[index - 1]!.cumulative);
+  assert.ok(!stops.some((stop) => stop.p[0] === 9000), "a location never used is not a stop");
+});
+
+test("walking path goes around a wall", () => {
+  // 40 × 40 pixels of 12.5 cm, a wall across the middle with a gap at the bottom.
+  const size = 40;
+  const data = new Uint8ClampedArray(size * size * 4);
+  for (let y = 0; y < size; y += 1) for (let x = 0; x < size; x += 1) {
+    const p = (y * size + x) * 4;
+    data[p] = 100; data[p + 3] = 255;
+    if (x >= 18 && x < 22 && y < 32) data[p + 1] = 100; // 200 cm high
+  }
+  const grid = walkGrid(data, size, size, [0, 0, size, size]);
+  const bounds = { minX: 0, maxX: 500, minY: 0, maxY: 500 };
+  const path = findPath(grid, bounds, 12.5, [50, 450], [450, 450]);
+  assert.ok(path, "a path exists");
+  assert.ok(Math.min(...path!.map(([, y]) => y)) < 100, "the path goes down to the gap");
+  assert.ok(pathLength(path!) > 800);
+  const closed = walkGrid(data.map((value, index) => (index % 4 === 1 && Math.floor(index / 4) % size >= 18 && Math.floor(index / 4) % size < 22 ? 100 : value)), size, size, [0, 0, size, size]);
+  assert.equal(findPath(closed, bounds, 12.5, [50, 450], [450, 450]), null, "no path through a full wall");
+});
+
+test("every published plan gets a hatch route", () => {
+  const dir = join(process.cwd(), "public/map-plans");
+  if (!existsSync(dir)) return;
+  for (const id of readdirSync(dir)) {
+    const plan = JSON.parse(readFileSync(join(dir, id, "plan.json"), "utf8")) as PlanFile;
+    const hatch = plan.summary.potential.hatch ?? [];
+    if (!hatch.some((point) => point.f > 0)) continue;
+    const stops = searchRoute(hatch, 1600);
+    assert.ok(stops.length > 0 && stops.length <= 24, `${id}: ${stops.length} stops`);
+    assert.ok(stops.at(-1)!.cumulative >= 0.6, `${id}: coverage ${stops.at(-1)!.cumulative}`);
   }
 });

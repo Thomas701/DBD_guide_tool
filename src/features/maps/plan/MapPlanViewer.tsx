@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
-import { loadPlan, renderSeed, SeedImageCache, type LoadedPlan, type PlanImage } from "../../../app/map-plan/loader.js";
+import { loadPlan, renderSeed, SeedImageCache, seedWalkGrid, type LoadedPlan, type PlanImage } from "../../../app/map-plan/loader.js";
+import { gameConstant } from "../../../data/game-constants.js";
 import { mapDisplayName, realmName, type MapEntry } from "../../../services/map-catalog.js";
 import { countCategories, DEFAULT_PLAN_STYLE, OBSTACLE_CLASSES, PLAYABILITY_RULES, seedObjects, TREE_COLOR, type PlanObject, type PlanStyle } from "../../../services/map-plan/plan.js";
+import { findPath, HEAT_STOPS, heatGrid, heatPixels, pathLength, searchRoute, type RouteStop } from "../../../services/map-plan/search.js";
 import { distanceMetres, fitView, pick, rotateView, rotationTransform, scaleBar, toPlan, toScreen, zoomAt, type PlanView, type Rotation } from "../../../services/map-plan/view.js";
 import { CATEGORY_DEFAULT_COLORS } from "../../../services/map-viewer-settings.js";
 import "./plan.css";
@@ -29,7 +31,43 @@ const CATEGORIES: readonly CategoryInfo[] = [
 const CATEGORY_BY_ID = new Map(CATEGORIES.map((category) => [category.id, category]));
 const DEFAULT_HIDDEN = new Set(["locker", "chest", "survivorSpawn", "killerSpawn"]);
 
-interface Marker { kind: "object" | "potential"; category: string; position: readonly [number, number, number]; yaw: number; added?: boolean | undefined; frequency?: number }
+interface Marker { kind: "object" | "potential"; category: string; position: readonly [number, number, number]; yaw: number; added?: boolean | undefined; frequency?: number; label?: boolean }
+
+/** Categories offered by the heat map (objects whose location varies between seeds). */
+const HEAT_CATEGORIES = ["generator", "hatch", "chest", "totem", "exitGate", "hook", "pallet"] as const;
+
+/** Distances at which the hatch is assumed to be spotted (seen or heard), in metres. */
+const ROUTE_RADII = [8, 16, 24] as const;
+
+/** Share of the seeds shown next to a potential location. */
+function formatShare(frequency: number): string {
+  if (frequency <= 0) return "0 %";
+  if (frequency < 0.005) return "<1 %";
+  return `${Math.round(frequency * 100)} %`;
+}
+
+/** Screen rectangles already holding a label ([x0, y0, x1, y1]). */
+type LabelBoxes = Array<[number, number, number, number]>;
+
+/** Draws a label unless it would cover one already drawn (returns whether it was drawn). */
+function drawLabel(context: CanvasRenderingContext2D, text: string, x: number, y: number, color = "#ffffff", boxes?: LabelBoxes): boolean {
+  context.font = "800 11px system-ui, sans-serif";
+  const width = context.measureText(text).width;
+  const box: [number, number, number, number] = [x - 4, y - 9, x + width + 4, y + 8];
+  if (boxes) {
+    if (boxes.some((other) => box[0] < other[2] && box[2] > other[0] && box[1] < other[3] && box[3] > other[1])) return false;
+    boxes.push(box);
+  }
+  context.fillStyle = "rgba(10,13,16,0.88)";
+  context.beginPath();
+  context.roundRect(x - 3, y - 8, width + 6, 15, 4);
+  context.fill();
+  context.fillStyle = color;
+  context.textAlign = "left";
+  context.textBaseline = "middle";
+  context.fillText(text, x, y);
+  return true;
+}
 
 const BAR_LENGTH: Record<string, number> = { pallet: 2.6, exitGate: 3.4, breakable: 2.6 };
 
@@ -52,8 +90,9 @@ function markerPath(context: CanvasRenderingContext2D, shape: Shape, category: s
 }
 
 /**
- * Markers stay readable on any terrain: a dark halo and a light rim around a saturated fill (objects), a solid
- * ring with a dark halo (potential locations, opacity from their occupancy).
+ * Markers stay readable on any terrain: a dark halo and a light rim around a saturated fill (objects); potential
+ * locations take the shape of their category, hatched in a dashed outline over a translucent fill (spawn points:
+ * a cross), with their share of the seeds when `label` is set.
  */
 function drawMarker(context: CanvasRenderingContext2D, marker: Marker, sx: number, sy: number, size: number, rotation: Rotation): void {
   const info = CATEGORY_BY_ID.get(marker.category);
@@ -61,16 +100,37 @@ function drawMarker(context: CanvasRenderingContext2D, marker: Marker, sx: numbe
   context.save();
   context.translate(sx, sy);
   if (marker.kind === "potential") {
-    context.globalAlpha = 0.6 + 0.4 * Math.min(1, (marker.frequency ?? 0) * 3);
-    const radius = Math.max(4, size * 0.42);
-    context.beginPath();
-    context.arc(0, 0, radius, 0, Math.PI * 2);
-    context.lineWidth = 4;
-    context.strokeStyle = "rgba(0,0,0,0.85)";
-    context.stroke();
-    context.lineWidth = 2;
-    context.strokeStyle = color;
-    context.stroke();
+    const shape = info?.shape ?? "circle";
+    context.lineJoin = "round";
+    context.lineCap = "round";
+    if (shape === "ring") {
+      // Spawn points: a cross.
+      const arm = Math.max(4, size * 0.45);
+      context.beginPath();
+      context.moveTo(-arm, -arm); context.lineTo(arm, arm);
+      context.moveTo(arm, -arm); context.lineTo(-arm, arm);
+      context.lineWidth = 6;
+      context.strokeStyle = "rgba(0,0,0,0.9)";
+      context.stroke();
+      context.lineWidth = 3;
+      context.strokeStyle = color;
+      context.stroke();
+    } else {
+      context.rotate((rotation * Math.PI) / 2);
+      markerPath(context, shape === "bar" ? "diamond" : shape, marker.category, size * 0.95);
+      context.globalAlpha = 0.35;
+      context.fillStyle = color;
+      context.fill();
+      context.globalAlpha = 1;
+      context.lineWidth = 5;
+      context.strokeStyle = "rgba(0,0,0,0.9)";
+      context.stroke();
+      context.lineWidth = 2.5;
+      context.setLineDash([3.5, 2.5]);
+      context.strokeStyle = color;
+      context.stroke();
+      context.setLineDash([]);
+    }
     context.restore();
     return;
   }
@@ -140,6 +200,9 @@ export function MapPlanViewer({ map, onClose }: { map: MapEntry; onClose: () => 
   const [renderTime, setRenderTime] = useState<number | null>(null);
   const [image, setImage] = useState<PlanImage | null>(null);
   const [rotation, setRotation] = useState<Rotation>(() => readRotation(map.id));
+  const [heat, setHeat] = useState<string>("");
+  const [route, setRoute] = useState(false);
+  const [routeRadius, setRouteRadius] = useState<number>(16);
 
   const stage = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -194,24 +257,61 @@ export function MapPlanViewer({ map, onClose }: { map: MapEntry; onClose: () => 
 
   const objects = useMemo<PlanObject[]>(() => (plan && seed ? seedObjects(plan, seed, { playable }) : []), [plan, seed, playable]);
   const counts = useMemo(() => countCategories(objects, plan ?? undefined), [objects, plan]);
+  // Heat map of the chosen category: one pixel per metre, drawn under the markers with the plan's transform.
+  const heatImage = useMemo(() => {
+    if (!plan || !heat) return null;
+    const points = plan.summary.potential[heat] ?? [];
+    const grid = heatGrid(plan.bounds, points);
+    const pixels = heatPixels(grid);
+    const element = document.createElement("canvas");
+    element.width = grid.width;
+    element.height = grid.height;
+    element.getContext("2d")?.putImageData(new ImageData(pixels as Uint8ClampedArray<ArrayBuffer>, grid.width, grid.height), 0, 0);
+    const best = points.reduce((max, point) => Math.max(max, point.f), 0);
+    return { element, cell: grid.cell, best, count: points.filter((point) => point.f > 0).length, total: points.length };
+  }, [plan, heat]);
+
+  // Advised hatch route: its stops hold for every seed; the walking legs follow the layout of the seed shown.
+  const routeStops = useMemo<RouteStop[]>(() => (plan && route ? searchRoute(plan.summary.potential.hatch ?? [], routeRadius * 100) : []), [plan, route, routeRadius]);
+  const walk = useMemo(() => (loaded && seed && route ? seedWalkGrid(loaded, seed) : null), [loaded, seed, route]);
+  const routeLegs = useMemo(() => {
+    if (!plan || !walk || routeStops.length < 2) return [];
+    const legs: Array<Array<[number, number]>> = [];
+    for (let index = 1; index < routeStops.length; index += 1) {
+      const a = routeStops[index - 1]!.p, b = routeStops[index]!.p;
+      legs.push(findPath(walk, plan.bounds, plan.resolution, [a[0], a[1]], [b[0], b[1]]) ?? [[a[0], a[1]], [b[0], b[1]]]);
+    }
+    return legs;
+  }, [plan, walk, routeStops]);
+  const routeMetres = routeLegs.reduce((sum, leg) => sum + pathLength(leg), 0) / 100;
+
   const markers = useMemo<Marker[]>(() => {
     if (!plan) return [];
     const list: Marker[] = [];
+    // Potential locations whose share is written next to them: the heat map's category, the hatch on its route.
+    const labelled = new Set<string>(heat ? [heat] : []);
+    // On the route, the hatch's locations are shown without their share (the stops carry the probabilities).
+    const shown = new Set<string>([...labelled, ...(route ? ["hatch"] : [])]);
     if (showPotential) {
       for (const [category, points] of Object.entries(plan.summary.potential)) {
-        if (hidden.has(category)) continue;
-        for (const point of points) list.push({ kind: "potential", category, position: point.p, yaw: 0, frequency: point.f });
+        if (hidden.has(category) && !shown.has(category)) continue;
+        for (const point of points) list.push({ kind: "potential", category, position: point.p, yaw: 0, frequency: point.f, label: labelled.has(category) });
       }
     } else {
+      for (const category of shown) {
+        for (const point of plan.summary.potential[category] ?? []) list.push({ kind: "potential", category, position: point.p, yaw: 0, frequency: point.f, label: labelled.has(category) });
+      }
       for (const category of ["survivorSpawn", "killerSpawn"]) {
         if (hidden.has(category)) continue;
         for (const point of plan.summary.potential[category] ?? []) list.push({ kind: "potential", category, position: point.p, yaw: 0, frequency: point.f });
       }
     }
+    // Potential locations first (under the objects), the most frequent on top.
+    list.sort((a, b) => (a.frequency ?? 0) - (b.frequency ?? 0));
     const visible = objects.filter((object) => !hidden.has(object.category)).sort((a, b) => (MARKER_ORDER[a.category] ?? 0) - (MARKER_ORDER[b.category] ?? 0));
     for (const object of visible) list.push({ kind: "object", category: object.category, position: object.position, yaw: object.yaw, added: object.added });
     return list;
-  }, [plan, objects, showPotential, hidden]);
+  }, [plan, objects, showPotential, hidden, heat, route]);
 
   const draw = useCallback(() => {
     const element = canvas.current;
@@ -240,8 +340,14 @@ export function MapPlanViewer({ map, onClose }: { map: MapEntry; onClose: () => 
       context.imageSmoothingQuality = "high";
       context.drawImage(image, 0, 0);
       // Terrain slightly darkened so the markers stand out.
-      context.fillStyle = "rgba(6,8,10,0.3)";
+      context.fillStyle = heatImage || route ? "rgba(6,8,10,0.5)" : "rgba(6,8,10,0.3)";
       context.fillRect(0, 0, image.width, image.height);
+      if (heatImage) {
+        // One heat cell = cell / resolution image pixels.
+        const k = heatImage.cell / plan.resolution;
+        context.imageSmoothingEnabled = true;
+        context.drawImage(heatImage.element, 0, 0, heatImage.element.width * k, heatImage.element.height * k);
+      }
       context.restore();
     }
     // Grid of the tiles (16 m cells), faint.
@@ -262,11 +368,97 @@ export function MapPlanViewer({ map, onClose }: { map: MapEntry; onClose: () => 
     for (let y = -plan.grid.height / 2; y <= plan.grid.height / 2; y += 1) line(-halfWidth, y * tile, halfWidth, y * tile);
     context.stroke();
     const size = MARKER_SIZES[markerSize] * Math.max(9, Math.min(22, 7 + current.scale * 3.5));
+    // Hatch route: spotting zones, then the walking legs (dark halo, light line, arrows).
+    if (routeStops.length) {
+      context.save();
+      const radiusPixels = (routeRadius * 100 / plan.resolution) * current.scale;
+      for (const stop of routeStops) {
+        const [sx, sy] = toScreen(plan, current, stop.p[0], stop.p[1]);
+        context.beginPath();
+        context.arc(sx, sy, radiusPixels, 0, Math.PI * 2);
+        context.fillStyle = "rgba(196,150,255,0.08)";
+        context.fill();
+        context.setLineDash([6, 5]);
+        context.lineWidth = 1.5;
+        context.strokeStyle = "rgba(214,182,255,0.55)";
+        context.stroke();
+        context.setLineDash([]);
+      }
+      context.lineJoin = "round";
+      context.lineCap = "round";
+      for (const leg of routeLegs) {
+        const points = leg.map(([x, y]) => toScreen(plan, current, x, y));
+        context.beginPath();
+        points.forEach(([x, y], index) => (index ? context.lineTo(x, y) : context.moveTo(x, y)));
+        context.lineWidth = 7;
+        context.strokeStyle = "rgba(0,0,0,0.85)";
+        context.stroke();
+        context.lineWidth = 3.5;
+        context.strokeStyle = "#e3ccff";
+        context.stroke();
+        // Arrow at the middle of the leg's longest segment.
+        let best = 1, bestLength = -1;
+        for (let index = 1; index < points.length; index += 1) {
+          const length = Math.hypot(points[index]![0] - points[index - 1]![0], points[index]![1] - points[index - 1]![1]);
+          if (length > bestLength) { bestLength = length; best = index; }
+        }
+        if (bestLength > 30) {
+          const [ax, ay] = points[best - 1]!, [bx, by] = points[best]!;
+          const angle = Math.atan2(by - ay, bx - ax);
+          context.save();
+          context.translate((ax + bx) / 2, (ay + by) / 2);
+          context.rotate(angle);
+          context.beginPath();
+          context.moveTo(7, 0); context.lineTo(-5, -6); context.lineTo(-5, 6); context.closePath();
+          context.lineWidth = 3;
+          context.strokeStyle = "rgba(0,0,0,0.85)";
+          context.stroke();
+          context.fillStyle = "#e3ccff";
+          context.fill();
+          context.restore();
+        }
+      }
+      context.restore();
+    }
     for (const marker of markers) {
       const [sx, sy] = toScreen(plan, current, marker.position[0], marker.position[1]);
       if (sx < -40 || sy < -40 || sx > width + 40 || sy > height + 40) continue;
       drawMarker(context, marker, sx, sy, size, current.rotation ?? 0);
     }
+    // Labels: route stops first, then the shares of the most frequent locations, skipping those that would overlap.
+    const boxes: LabelBoxes = [];
+    for (const stop of routeStops) {
+      const [sx, sy] = toScreen(plan, current, stop.p[0], stop.p[1]);
+      boxes.push([sx - 12, sy - 12, sx + 12, sy + 12]);
+    }
+    routeStops.forEach((stop) => {
+      const [sx, sy] = toScreen(plan, current, stop.p[0], stop.p[1]);
+      drawLabel(context, `${Math.round(stop.cumulative * 100)} %`, sx + 17, sy - 12, "#e3ccff", boxes);
+    });
+    const labelled = markers.filter((marker) => marker.label && marker.frequency !== undefined).sort((a, b) => b.frequency! - a.frequency!);
+    for (const marker of labelled) {
+      const [sx, sy] = toScreen(plan, current, marker.position[0], marker.position[1]);
+      if (sx < -40 || sy < -40 || sx > width + 40 || sy > height + 40) continue;
+      drawLabel(context, formatShare(marker.frequency!), sx + size * 0.7, sy - size * 0.45, "#ffffff", boxes);
+    }
+    // Numbered stops of the route, with the probability of having found the hatch once there.
+    routeStops.forEach((stop, index) => {
+      const [sx, sy] = toScreen(plan, current, stop.p[0], stop.p[1]);
+      context.save();
+      context.beginPath();
+      context.arc(sx, sy, 11, 0, Math.PI * 2);
+      context.fillStyle = "#7d3fe0";
+      context.fill();
+      context.lineWidth = 2.5;
+      context.strokeStyle = "#ffffff";
+      context.stroke();
+      context.fillStyle = "#ffffff";
+      context.font = "800 12px system-ui, sans-serif";
+      context.textAlign = "center";
+      context.textBaseline = "middle";
+      context.fillText(String(index + 1), sx, sy + 0.5);
+      context.restore();
+    });
     // Measure.
     if (measure.length) {
       context.save();
@@ -307,7 +499,7 @@ export function MapPlanViewer({ map, onClose }: { map: MapEntry; onClose: () => 
     context.font = "700 11px system-ui, sans-serif";
     context.fillText(`${bar.metres} m`, 4, -6);
     context.restore();
-  }, [plan, image, markers, measure, markerSize, rotation]);
+  }, [plan, image, markers, measure, markerSize, rotation, heatImage, route, routeStops, routeLegs, routeRadius]);
 
   useEffect(() => { drawRef.current = draw; scheduleDraw(); }, [draw, scheduleDraw]);
 
@@ -529,7 +721,7 @@ export function MapPlanViewer({ map, onClose }: { map: MapEntry; onClose: () => 
                   {CATEGORIES.filter((category) => category.potentialOnly || counts[category.id] || plan.summary.potential[category.id]?.length).map((category) => <li key={category.id} className={hidden.has(category.id) ? "is-hidden" : undefined}>
                     <label>
                       <input type="checkbox" checked={!hidden.has(category.id)} onChange={() => toggleCategory(category.id)} />
-                      <span className={`map-swatch${category.shape === "diamond" ? " diamond" : ""}`} style={{ background: category.shape === "ring" ? "transparent" : CATEGORY_DEFAULT_COLORS[category.id], borderColor: category.shape === "ring" ? CATEGORY_DEFAULT_COLORS[category.id] : undefined }} />
+                      {category.shape === "ring" ? <span className="map-plan-cross" style={{ color: CATEGORY_DEFAULT_COLORS[category.id] }} aria-hidden="true">✕</span> : <span className={`map-swatch${category.shape === "diamond" ? " diamond" : ""}`} style={{ background: CATEGORY_DEFAULT_COLORS[category.id] }} />}
                       <span className="map-legend-label">{category.label}</span>
                       <span className="map-legend-count" title={category.potentialOnly ? "Emplacements possibles sur l'ensemble des graines" : "Dans cette graine / emplacements possibles sur l'ensemble des graines"}>
                         {category.potentialOnly ? plan.summary.potential[category.id]?.length ?? 0 : `${counts[category.id] ?? 0}${plan.summary.potential[category.id] ? ` / ${plan.summary.potential[category.id]!.length}` : ""}`}
@@ -546,12 +738,42 @@ export function MapPlanViewer({ map, onClose }: { map: MapEntry; onClose: () => 
                   </div>
                 </div>
                 <label className="map-switch"><input type="checkbox" checked={showPotential} onChange={(event) => setShowPotential(event.target.checked)} /> Emplacements possibles (toutes graines)</label>
+                {showPotential ? <p className="map-legend-note"><span className="map-plan-potential-chip" aria-hidden="true" /> Contour pointillé : emplacement possible. Survolez-le (ou touchez-le) pour voir dans quelle part des graines il est occupé.</p> : null}
                 <label className="map-switch"><input type="checkbox" checked={playable} onChange={(event) => setPlayable(event.target.checked)} /> Version jouable (7 générateurs)</label>
                 {added ? <p className="map-plan-note">{playable
                   ? `La génération reproduite a placé ${seed!.g} générateurs : ${added} ajouté${added > 1 ? "s" : ""} par l'outil (contour pointillé), aux emplacements libres les plus éloignés des autres.`
                   : `La génération reproduite n'a placé que ${seed!.g} générateurs (le jeu en place 7).`}</p> : null}
                 {issues.map((issue) => <p key={issue} className="map-warning" role="note">{PLAYABILITY_RULES[issue] ?? issue}</p>)}
               </section>
+              <section className="map-legend-section">
+                <strong className="map-plan-heading">Carte de chaleur</strong>
+                <label className="map-plan-select">
+                  <span>Objet</span>
+                  <select value={heat} onChange={(event) => setHeat(event.target.value)}>
+                    <option value="">Aucune</option>
+                    {HEAT_CATEGORIES.filter((id) => plan.summary.potential[id]?.some((point) => point.f > 0)).map((id) => <option key={id} value={id}>{CATEGORY_BY_ID.get(id)?.label ?? id}</option>)}
+                  </select>
+                </label>
+                {heat && heatImage ? <>
+                  <div className="map-plan-heat-scale" style={{ background: `linear-gradient(90deg, ${HEAT_STOPS.map(([t, r, g, b, a]) => `rgba(${r},${g},${b},${Math.max(0.15, a / 255)}) ${t * 100}%`).join(", ")})` }} aria-hidden="true" />
+                  <div className="map-plan-heat-labels"><span>Rarement</span><span>Le plus souvent</span></div>
+                  <p className="map-legend-note">Où se trouve le plus souvent {heatLabel(heat)} sur les {plan.summary.seeds} graines : plus la zone est rouge, plus elle en reçoit souvent ; sans couleur, presque jamais. Chaque emplacement possible affiche la part des graines où il est occupé (le plus fréquent : {formatShare(heatImage.best)} ; {heatImage.count} emplacements utilisés sur {heatImage.total}).</p>
+                </> : null}
+              </section>
+              {plan.summary.potential.hatch?.length ? <section className="map-legend-section">
+                <strong className="map-plan-heading">Trouver la trappe</strong>
+                <label className="map-switch"><input type="checkbox" checked={route} onChange={(event) => setRoute(event.target.checked)} /> Parcours de recherche conseillé</label>
+                {route ? <>
+                  <div className="map-plan-sizes" role="group" aria-label="Distance de repérage de la trappe">
+                    <span title="Distance à laquelle vous voyez ou entendez la trappe (valeur non officielle, à adapter)">Repérée à</span>
+                    <div className="map-segmented">
+                      {ROUTE_RADII.map((radius) => <button key={radius} type="button" aria-pressed={routeRadius === radius} onClick={() => setRouteRadius(radius)}>{radius} m</button>)}
+                    </div>
+                  </div>
+                  {routeStops.length ? <p className="map-legend-note">Partez du point 1 (ou du point du parcours le plus proche de vous) et suivez les numéros : les zones où la trappe apparaît le plus souvent sont visitées en premier, avant que le tueur ne s'y rende. Le pourcentage de chaque étape est la probabilité d'avoir trouvé la trappe en y arrivant (trappe repérée à moins de {routeRadius} m, positions pondérées sur {plan.summary.seeds} graines). {routeStops.length} étapes, {Math.round(routeMetres)} m de marche sur cette graine, soit environ {Math.round(routeMetres / gameConstant("survivor.run_speed"))} s en courant.</p> : <p className="map-legend-note">Pas de position de trappe connue sur cette map.</p>}
+                  <p className="map-legend-note">L'ordre des étapes vaut pour toutes les graines ; le tracé entre deux étapes contourne les murs de la graine affichée. Distance de repérage non officielle : réglez-la selon ce que vous entendez en partie.</p>
+                </> : null}
+              </section> : null}
               <section className="map-legend-section">
                 <strong className="map-plan-heading">Terrain</strong>
                 {gameColors ? <p className="map-legend-note">Sol et objets aux couleurs de la map (teinte moyenne de chaque matériau, vue de dessus sous 2 m : toits et feuillages hauts retirés). Les murs et obstacles hauts sont éclaircis et soulignés d'une ombre.</p> : <ul className="map-plan-terrain">
@@ -577,6 +799,12 @@ export function MapPlanViewer({ map, onClose }: { map: MapEntry; onClose: () => 
       </div>
     </div>
   </main>;
+}
+
+/** "un générateur", "la trappe"… for the heat map's note. */
+function heatLabel(category: string): string {
+  const labels: Record<string, string> = { generator: "un générateur", hatch: "la trappe", chest: "un coffre", totem: "un totem", exitGate: "une porte de sortie", hook: "un crochet", pallet: "une palette" };
+  return labels[category] ?? category;
 }
 
 function fitImage(plan: NonNullable<LoadedPlan["plan"]>, width: number, height: number, rotation: Rotation): PlanView {

@@ -23,3 +23,10 @@
 @media (max-width: 720px) {
   .map-plan-seed label span { display: none; }
 }
+.map-plan-cross { display: inline-grid; width: 14px; height: 14px; flex-shrink: 0; place-items: center; font-size: 0.85rem; font-weight: 900; line-height: 1; text-shadow: 0 0 2px #000, 0 0 2px #000; }
+.map-plan-potential-chip { display: inline-block; width: 11px; height: 11px; margin-right: 4px; vertical-align: -1px; border: 2px dashed #ffd23f; border-radius: 2px; background: #ffd23f55; }
+.map-plan-select { display: flex; gap: 8px; align-items: center; justify-content: space-between; color: #c8cdd0; font-size: 0.8rem; }
+.map-plan-select select { min-height: 30px; flex: 1; max-width: 14rem; padding: 0 6px; border: 1px solid #343b40; border-radius: 6px; color: #f1f1ef; background: #171c20; font: inherit; font-size: 0.8rem; }
+.map-plan-select select:focus-visible { border-color: #d95850; outline: 0; }
+.map-plan-heat-scale { height: 10px; border-radius: 5px; box-shadow: 0 0 0 1px #ffffff26; }
+.map-plan-heat-labels { display: flex; justify-content: space-between; margin-top: -4px; color: #9aa3a9; font-size: 0.7rem; font-weight: 700; }
