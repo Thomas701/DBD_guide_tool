@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { loadPlan, renderSeed, SeedImageCache, type LoadedPlan, type PlanImage } from "../../../app/map-plan/loader.js";
 import { mapDisplayName, realmName, type MapEntry } from "../../../services/map-catalog.js";
-import { countCategories, DEFAULT_PLAN_STYLE, OBSTACLE_CLASSES, PLAYABILITY_RULES, seedObjects, type PlanObject, type PlanStyle } from "../../../services/map-plan/plan.js";
-import { distanceMetres, fitView, pick, scaleBar, toPlan, toScreen, zoomAt, type PlanView } from "../../../services/map-plan/view.js";
+import { countCategories, DEFAULT_PLAN_STYLE, OBSTACLE_CLASSES, PLAYABILITY_RULES, seedObjects, TREE_COLOR, type PlanObject, type PlanStyle } from "../../../services/map-plan/plan.js";
+import { distanceMetres, fitView, pick, rotateView, rotationTransform, scaleBar, toPlan, toScreen, zoomAt, type PlanView, type Rotation } from "../../../services/map-plan/view.js";
 import { CATEGORY_DEFAULT_COLORS } from "../../../services/map-viewer-settings.js";
 import "./plan.css";
 
@@ -55,7 +55,7 @@ function markerPath(context: CanvasRenderingContext2D, shape: Shape, category: s
  * Markers stay readable on any terrain: a dark halo and a light rim around a saturated fill (objects), a solid
  * ring with a dark halo (potential locations, opacity from their occupancy).
  */
-function drawMarker(context: CanvasRenderingContext2D, marker: Marker, sx: number, sy: number, size: number): void {
+function drawMarker(context: CanvasRenderingContext2D, marker: Marker, sx: number, sy: number, size: number, rotation: Rotation): void {
   const info = CATEGORY_BY_ID.get(marker.category);
   const color = CATEGORY_DEFAULT_COLORS[marker.category] ?? "#ffffff";
   context.save();
@@ -74,8 +74,9 @@ function drawMarker(context: CanvasRenderingContext2D, marker: Marker, sx: numbe
     context.restore();
     return;
   }
-  // Screen y points down: a counter-clockwise plan yaw is a clockwise canvas rotation.
-  context.rotate(-marker.yaw);
+  // Screen y points down: a counter-clockwise plan yaw is a clockwise canvas rotation; the plan's own quarter turns
+  // are clockwise on screen.
+  context.rotate(-marker.yaw + (rotation * Math.PI) / 2);
   const shape = info?.shape ?? "circle";
   markerPath(context, shape, marker.category, size);
   context.lineJoin = "round";
@@ -101,7 +102,25 @@ const MARKER_SIZES = { small: 0.8, medium: 1.15, large: 1.8 } as const;
 type MarkerSize = keyof typeof MARKER_SIZES;
 const MARKER_SIZE_LABELS: Record<MarkerSize, string> = { small: "Petits", medium: "Moyens", large: "Grands" };
 
-const styleKey = (style: PlanStyle) => `${Number(style.relief)}${Number(style.foliage)}${Number(style.upperFloors)}`;
+const ROTATION_KEY = "dbd-build-tool.map-plan-rotation";
+
+/** Orientation chosen for each map (quarter turns), kept between visits. */
+function readRotation(mapId: string): Rotation {
+  try {
+    const value = Number((JSON.parse(localStorage.getItem(ROTATION_KEY) ?? "{}") as Record<string, unknown>)[mapId]);
+    return value === 1 || value === 2 || value === 3 ? value : 0;
+  } catch { return 0; }
+}
+
+function saveRotation(mapId: string, rotation: Rotation): void {
+  try {
+    const all = JSON.parse(localStorage.getItem(ROTATION_KEY) ?? "{}") as Record<string, number>;
+    if (rotation) all[mapId] = rotation; else delete all[mapId];
+    localStorage.setItem(ROTATION_KEY, JSON.stringify(all));
+  } catch { /* The rotation still applies without storage. */ }
+}
+
+const styleKey = (style: PlanStyle) => `${Number(style.colors)}${Number(style.relief)}${Number(style.foliage)}${Number(style.upperFloors)}`;
 
 export function MapPlanViewer({ map, onClose }: { map: MapEntry; onClose: () => void }) {
   const summary = map.plan!;
@@ -120,6 +139,7 @@ export function MapPlanViewer({ map, onClose }: { map: MapEntry; onClose: () => 
   const [hover, setHover] = useState<{ marker: Marker; x: number; y: number } | null>(null);
   const [renderTime, setRenderTime] = useState<number | null>(null);
   const [image, setImage] = useState<PlanImage | null>(null);
+  const [rotation, setRotation] = useState<Rotation>(() => readRotation(map.id));
 
   const stage = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -206,40 +226,46 @@ export function MapPlanViewer({ map, onClose }: { map: MapEntry; onClose: () => 
     }
     const context = element.getContext("2d");
     if (!context) return;
-    if (!view.current) view.current = fitImage(plan, width, height);
+    if (!view.current) view.current = fitImage(plan, width, height, rotation);
     const current = view.current;
     context.setTransform(ratio, 0, 0, ratio, 0, 0);
     context.fillStyle = "#0b0e11";
     context.fillRect(0, 0, width, height);
     if (image) {
+      context.save();
+      context.translate(current.x0, current.y0);
+      context.scale(current.scale, current.scale);
+      context.transform(...rotationTransform(plan, current.rotation));
       context.imageSmoothingEnabled = current.scale < 3;
       context.imageSmoothingQuality = "high";
-      context.drawImage(image, current.x0, current.y0, image.width * current.scale, image.height * current.scale);
+      context.drawImage(image, 0, 0);
       // Terrain slightly darkened so the markers stand out.
       context.fillStyle = "rgba(6,8,10,0.3)";
-      context.fillRect(current.x0, current.y0, image.width * current.scale, image.height * current.scale);
+      context.fillRect(0, 0, image.width, image.height);
+      context.restore();
     }
     // Grid of the tiles (16 m cells), faint.
     context.strokeStyle = "rgba(255,255,255,0.06)";
     context.lineWidth = 1;
     const tile = plan.grid.tileSize;
     context.beginPath();
-    for (let x = -plan.grid.width / 2; x <= plan.grid.width / 2; x += 1) {
-      const [sx, sy0] = toScreen(plan, current, x * tile, (plan.grid.height / 2) * tile);
-      const [, sy1] = toScreen(plan, current, x * tile, (-plan.grid.height / 2) * tile);
-      context.moveTo(Math.round(sx) + 0.5, sy0); context.lineTo(Math.round(sx) + 0.5, sy1);
-    }
-    for (let y = -plan.grid.height / 2; y <= plan.grid.height / 2; y += 1) {
-      const [sx0, sy] = toScreen(plan, current, (-plan.grid.width / 2) * tile, y * tile);
-      const [sx1] = toScreen(plan, current, (plan.grid.width / 2) * tile, y * tile);
-      context.moveTo(sx0, Math.round(sy) + 0.5); context.lineTo(sx1, Math.round(sy) + 0.5);
-    }
+    // Lines are axis-aligned on screen whatever the rotation: snapped to the pixel grid to stay crisp.
+    const line = (ax: number, ay: number, bx: number, by: number) => {
+      const [x0, y0] = toScreen(plan, current, ax, ay);
+      const [x1, y1] = toScreen(plan, current, bx, by);
+      const snapX = Math.abs(x0 - x1) < 0.5, snapY = Math.abs(y0 - y1) < 0.5;
+      context.moveTo(snapX ? Math.round(x0) + 0.5 : x0, snapY ? Math.round(y0) + 0.5 : y0);
+      context.lineTo(snapX ? Math.round(x0) + 0.5 : x1, snapY ? Math.round(y0) + 0.5 : y1);
+    };
+    const halfWidth = (plan.grid.width / 2) * tile, halfHeight = (plan.grid.height / 2) * tile;
+    for (let x = -plan.grid.width / 2; x <= plan.grid.width / 2; x += 1) line(x * tile, halfHeight, x * tile, -halfHeight);
+    for (let y = -plan.grid.height / 2; y <= plan.grid.height / 2; y += 1) line(-halfWidth, y * tile, halfWidth, y * tile);
     context.stroke();
     const size = MARKER_SIZES[markerSize] * Math.max(9, Math.min(22, 7 + current.scale * 3.5));
     for (const marker of markers) {
       const [sx, sy] = toScreen(plan, current, marker.position[0], marker.position[1]);
       if (sx < -40 || sy < -40 || sx > width + 40 || sy > height + 40) continue;
-      drawMarker(context, marker, sx, sy, size);
+      drawMarker(context, marker, sx, sy, size, current.rotation ?? 0);
     }
     // Measure.
     if (measure.length) {
@@ -281,7 +307,7 @@ export function MapPlanViewer({ map, onClose }: { map: MapEntry; onClose: () => 
     context.font = "700 11px system-ui, sans-serif";
     context.fillText(`${bar.metres} m`, 4, -6);
     context.restore();
-  }, [plan, image, markers, measure, markerSize]);
+  }, [plan, image, markers, measure, markerSize, rotation]);
 
   useEffect(() => { drawRef.current = draw; scheduleDraw(); }, [draw, scheduleDraw]);
 
@@ -296,9 +322,21 @@ export function MapPlanViewer({ map, onClose }: { map: MapEntry; onClose: () => 
   const resetView = useCallback(() => {
     const container = stage.current;
     if (!plan || !container) return;
-    view.current = fitImage(plan, container.clientWidth, container.clientHeight);
+    view.current = fitImage(plan, container.clientWidth, container.clientHeight, view.current?.rotation ?? rotation);
     scheduleDraw();
-  }, [plan, scheduleDraw]);
+  }, [plan, scheduleDraw, rotation]);
+
+  /** Quarter turn of the plan around the centre of the screen (1: to the right, −1: to the left). */
+  const rotate = useCallback((turns: 1 | -1) => {
+    const container = stage.current;
+    if (!plan || !container) return;
+    const next = (((rotation + turns) % 4) + 4) % 4 as Rotation;
+    if (view.current) view.current = rotateView(plan, view.current, turns, container.clientWidth / 2, container.clientHeight / 2);
+    setRotation(next);
+    saveRotation(map.id, next);
+    setHover(null);
+    scheduleDraw();
+  }, [plan, rotation, map.id, scheduleDraw]);
 
   const zoom = useCallback((factor: number, sx?: number, sy?: number) => {
     const container = stage.current;
@@ -339,11 +377,13 @@ export function MapPlanViewer({ map, onClose }: { map: MapEntry; onClose: () => 
       else if (event.key === "+" || event.key === "=") zoom(1.25);
       else if (event.key === "-") zoom(0.8);
       else if (event.key === "0") resetView();
+      else if (event.key === "[") rotate(-1);
+      else if (event.key === "]") rotate(1);
       else if (event.key === "Escape" && (measuring || measure.length)) { setMeasuring(false); setMeasure([]); event.preventDefault(); }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [goTo, seedIndex, randomSeed, zoom, resetView, measuring, measure.length]);
+  }, [goTo, seedIndex, randomSeed, zoom, resetView, rotate, measuring, measure.length]);
 
   // Pointer: drag to pan, pinch to zoom, click to measure; hover shows the object under the cursor.
   const pointers = useRef(new Map<number, { x: number; y: number }>());
@@ -408,6 +448,7 @@ export function MapPlanViewer({ map, onClose }: { map: MapEntry; onClose: () => 
   });
 
   const added = seed?.add?.length ?? 0;
+  const gameColors = Boolean(loaded?.atlas.colors && style.colors);
   const issues = playable ? seed?.issues ?? [] : [];
 
   return <main className="map-viewer map-plan">
@@ -467,6 +508,10 @@ export function MapPlanViewer({ map, onClose }: { map: MapEntry; onClose: () => 
           <button type="button" onClick={resetView} title="Ajuster à l'écran (0)">Ajuster</button>
           <button type="button" onClick={() => zoom(1.25)} aria-label="Zoomer" title="Zoomer (+)">+</button>
         </div>
+        <div className="map-segmented map-plan-rotate" role="group" aria-label="Rotation du plan">
+          <button type="button" onClick={() => rotate(-1)} disabled={!plan} aria-label="Pivoter de 90° vers la gauche" title="Pivoter de 90° vers la gauche ([)">⟲ 90°</button>
+          <button type="button" onClick={() => rotate(1)} disabled={!plan} aria-label="Pivoter de 90° vers la droite" title="Pivoter de 90° vers la droite (])">90° ⟳</button>
+        </div>
         <button type="button" className="map-tool" aria-pressed={measuring} onClick={() => { setMeasuring(!measuring); setMeasure([]); }} title="Cliquez deux points pour mesurer une distance à plat (Échap pour annuler)">Mesurer</button>
       </header>
 
@@ -509,20 +554,21 @@ export function MapPlanViewer({ map, onClose }: { map: MapEntry; onClose: () => 
               </section>
               <section className="map-legend-section">
                 <strong className="map-plan-heading">Terrain</strong>
-                <ul className="map-plan-terrain">
+                {gameColors ? <p className="map-legend-note">Sol et objets aux couleurs de la map (teinte moyenne de chaque matériau, vue de dessus sous 2 m : toits et feuillages hauts retirés). Les murs et obstacles hauts sont éclaircis et soulignés d'une ombre.</p> : <ul className="map-plan-terrain">
                   <li><span className="map-plan-chip ground" /> Sol (plus clair = plus haut)</li>
                   {OBSTACLE_CLASSES.map((item) => <li key={item.id}><span className="map-plan-chip" style={{ background: `rgb(${item.color.join(",")})` }} /> {item.label}</li>)}
-                  <li><span className="map-plan-chip" style={{ background: "rgb(52,92,58)" }} /> Arbre</li>
+                  <li><span className="map-plan-chip" style={{ background: `rgb(${TREE_COLOR.join(",")})` }} /> Arbre</li>
                   <li><span className="map-plan-chip foliage" /> Feuillage (bloque la vue, pas le passage)</li>
                   <li><span className="map-plan-chip upper" /> Étage au-dessus</li>
-                </ul>
+                </ul>}
+                {loaded?.atlas.colors ? <label className="map-switch"><input type="checkbox" checked={style.colors} onChange={(event) => setStyle({ ...style, colors: event.target.checked })} /> Couleurs de la map</label> : null}
                 <label className="map-switch"><input type="checkbox" checked={style.relief} onChange={(event) => setStyle({ ...style, relief: event.target.checked })} /> Relief ombré</label>
-                <label className="map-switch"><input type="checkbox" checked={style.foliage} onChange={(event) => setStyle({ ...style, foliage: event.target.checked })} /> Feuillage</label>
+                {gameColors ? null : <label className="map-switch"><input type="checkbox" checked={style.foliage} onChange={(event) => setStyle({ ...style, foliage: event.target.checked })} /> Feuillage</label>}
                 <label className="map-switch"><input type="checkbox" checked={style.upperFloors} onChange={(event) => setStyle({ ...style, upperFloors: event.target.checked })} /> Étages supérieurs</label>
               </section>
               <section className="map-legend-section">
                 <p className="map-legend-note">{plan.notice} Les objets sont placés comme dans la génération reproduite ; la disposition exacte d'une partie peut différer.</p>
-                <p className="map-legend-note">Molette ou pincement : zoom · glisser : déplacer · ← → : graine précédente / suivante · R : au hasard.</p>
+                <p className="map-legend-note">Molette ou pincement : zoom · glisser : déplacer · ← → : graine précédente / suivante · R : au hasard · [ ] : pivoter de 90°.</p>
               </section>
             </>}
           </aside>
@@ -533,6 +579,6 @@ export function MapPlanViewer({ map, onClose }: { map: MapEntry; onClose: () => 
   </main>;
 }
 
-function fitImage(plan: NonNullable<LoadedPlan["plan"]>, width: number, height: number): PlanView {
-  return fitView((plan.bounds.maxX - plan.bounds.minX) / plan.resolution, (plan.bounds.maxY - plan.bounds.minY) / plan.resolution, { width, height }, 24);
+function fitImage(plan: NonNullable<LoadedPlan["plan"]>, width: number, height: number, rotation: Rotation): PlanView {
+  return fitView((plan.bounds.maxX - plan.bounds.minX) / plan.resolution, (plan.bounds.maxY - plan.bounds.minY) / plan.resolution, { width, height }, 24, rotation);
 }

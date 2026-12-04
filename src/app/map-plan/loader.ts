@@ -8,7 +8,8 @@ import { colorizePlan, composeData, gridRect, PLAN_SCHEMA_VERSION, type PlanFile
 
 export interface LoadedPlan {
   plan: PlanFile;
-  atlas: { data: Uint8ClampedArray; width: number; height: number };
+  /** Data atlas, with the colour atlas (same layout) when the plan has the game's colours. */
+  atlas: { data: Uint8ClampedArray; width: number; height: number; colors: Uint8ClampedArray | null };
 }
 
 export function planUrl(mapId: string, file: string, version: string): string {
@@ -23,15 +24,32 @@ export async function loadPlan(mapId: string, version: string, signal?: AbortSig
   if (!planResponse.ok || !atlasResponse.ok) throw new Error(`Plan introuvable (${planResponse.status}/${atlasResponse.status}).`);
   const plan = (await planResponse.json()) as PlanFile;
   if (plan.schemaVersion !== PLAN_SCHEMA_VERSION) throw new Error(`Format de plan ${plan.schemaVersion} non pris en charge.`);
-  // Raw values are data (heights, classes), not colours: no colour management, no premultiplication.
-  const bitmap = await createImageBitmap(await atlasResponse.blob(), { premultiplyAlpha: "none", colorSpaceConversion: "none" });
+  const pixels = await decode(await atlasResponse.blob());
+  // Colours are optional: a plan without them (or a failed download) keeps the schematic palette.
+  let colors: Uint8ClampedArray | null = null;
+  if (plan.atlas.colors) {
+    try {
+      const response = await fetch(planUrl(mapId, plan.atlas.colors, version), { signal: signal ?? null });
+      if (response.ok) {
+        const decoded = await decode(await response.blob());
+        if (decoded.width === pixels.width && decoded.height === pixels.height) colors = decoded.data;
+      }
+    } catch (error) {
+      if (signal?.aborted) throw error;
+    }
+  }
+  return { plan, atlas: { data: pixels.data, width: pixels.width, height: pixels.height, colors } };
+}
+
+/** Raw pixels of an atlas. Values are data (heights, classes) or flat colours: no colour management, no premultiplication. */
+async function decode(blob: Blob): Promise<ImageData> {
+  const bitmap = await createImageBitmap(blob, { premultiplyAlpha: "none", colorSpaceConversion: "none" });
   const canvas = createCanvas(bitmap.width, bitmap.height);
   const context = canvas.getContext("2d", { willReadFrequently: true }) as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null;
   if (!context) throw new Error("Canvas 2D indisponible.");
   context.drawImage(bitmap, 0, 0);
   bitmap.close();
-  const pixels = context.getImageData(0, 0, canvas.width, canvas.height, { colorSpace: "srgb" });
-  return { plan, atlas: { data: pixels.data, width: pixels.width, height: pixels.height } };
+  return context.getImageData(0, 0, canvas.width, canvas.height, { colorSpace: "srgb" });
 }
 
 function createCanvas(width: number, height: number): HTMLCanvasElement | OffscreenCanvas {
@@ -47,7 +65,7 @@ export type PlanImage = HTMLCanvasElement | OffscreenCanvas;
 /** Coloured plan image of a seed. */
 export function renderSeed(loaded: LoadedPlan, seed: PlanSeed, style: PlanStyle): PlanImage {
   const composed = composeData(loaded.plan, loaded.atlas, seed);
-  const colored = colorizePlan(composed.data, composed.width, composed.height, { ...style, focus: gridRect(loaded.plan) });
+  const colored = colorizePlan(composed.data, composed.width, composed.height, { ...style, focus: gridRect(loaded.plan) }, composed.colors);
   const canvas = createCanvas(composed.width, composed.height);
   const context = canvas.getContext("2d") as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null;
   if (!context) throw new Error("Canvas 2D indisponible.");

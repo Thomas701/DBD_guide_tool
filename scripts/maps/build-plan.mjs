@@ -18,10 +18,15 @@
  *      occluder (foliage), 0 = none;
  *   A  255 where the Blueprint has collision.
  * The viewer composes the sprites of a seed with a per-channel maximum ("lighten") and colours the result.
+ *
+ * Colours (colors.png, same layout as atlas.png): for each sprite pixel, the colour of the highest visible surface
+ * under the plan cut (the floor, the top of a wall or of a prop below 2 m: roofs and canopies are cut away). Each
+ * material is a single flat colour, the average of its base colour texture computed by the extractor
+ * (tools/dbd-extractor/PlanColors.cs): no texture is published. A = 255 where a colour is known.
  */
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import sharp from "sharp";
@@ -144,6 +149,68 @@ function blueprintTriangles(info, meshes, context) {
   return { vertices: Float32Array.from(vertices), kinds: Uint8Array.from(kinds) };
 }
 
+/**
+ * Render triangles of a Blueprint's visible static meshes (its own components, not its child actors) in its local
+ * plan frame, with the colour of their material: { vertices: Float32Array (9 per triangle), colors: Uint8Array
+ * (3 per triangle) }. Sections whose material has no colour (glass, light cones, decals without texture) are left
+ * out.
+ */
+function blueprintColorTriangles(info, exportData, geometry) {
+  const vertices = [];
+  const colors = [];
+  const category = categoryOf(info.name);
+  if (!exportData.renders || (category && ICON_ONLY.has(category))) return { vertices: new Float32Array(), colors: new Uint8Array() };
+  for (const component of info.collision ?? []) {
+    if (!component.materials || !component.mesh || /Broken/i.test(component.mesh)) continue;
+    const render = exportData.renders[component.mesh];
+    if (!render) continue;
+    const sections = [];
+    for (let index = 0; index + 2 < render.sections.length; index += 3) {
+      const color = exportData.materials[component.materials[render.sections[index + 2]] ?? ""];
+      if (color) sections.push([render.sections[index], render.sections[index + 1], color]);
+    }
+    if (!sections.length) continue;
+    for (const world of component.instances ?? [component.matrix]) {
+      const points = new Float32Array(render.positions.length);
+      for (let index = 0; index < render.positions.length; index += 3) {
+        const [x, y, z] = geometry.transformPoint(world, render.positions[index], render.positions[index + 1], render.positions[index + 2]);
+        points[index] = x; points[index + 1] = -y; points[index + 2] = z;
+      }
+      for (const [first, count, color] of sections) {
+        for (let triangle = 0; triangle < count; triangle += 1) {
+          for (let corner = 0; corner < 3; corner += 1) {
+            const vertex = render.indices[first + triangle * 3 + corner] * 3;
+            vertices.push(points[vertex], points[vertex + 1], points[vertex + 2]);
+          }
+          colors.push(color[0], color[1], color[2]);
+        }
+      }
+    }
+  }
+  return { vertices: Float32Array.from(vertices), colors: Uint8Array.from(colors) };
+}
+
+/** Calls visit(x, y, z, triangle) for points covering each coloured triangle every SAMPLE_STEP. */
+function sampleColorTriangles({ vertices, colors }, visit) {
+  const count = colors.length / 3;
+  for (let t = 0; t < count; t += 1) {
+    const o = t * 9;
+    const ax = vertices[o], ay = vertices[o + 1], az = vertices[o + 2];
+    const ux = vertices[o + 3] - ax, uy = vertices[o + 4] - ay, uz = vertices[o + 5] - az;
+    const vx = vertices[o + 6] - ax, vy = vertices[o + 7] - ay, vz = vertices[o + 8] - az;
+    // Seen from above: only the horizontal extent matters (vertical faces are covered by their edges).
+    const longest = Math.max(Math.hypot(ux, uy), Math.hypot(vx, vy), Math.hypot(vx - ux, vy - uy));
+    if (longest > MAX_SPRITE * RESOLUTION) { skippedHuge += 1; continue; }
+    const n = Math.max(1, Math.ceil(longest / SAMPLE_STEP));
+    for (let i = 0; i <= n; i += 1) {
+      for (let j = 0; i + j <= n; j += 1) {
+        const s = i / n, r = j / n;
+        visit(ax + ux * s + vx * r, ay + uy * s + vy * r, az + uz * s + vz * r, t);
+      }
+    }
+  }
+}
+
 /** Triangles skipped by sampleTriangles because they are larger than a sprite (reported by --verbose). */
 let skippedHuge = 0;
 
@@ -180,14 +247,18 @@ function sampleTriangles({ vertices, kinds }, slopeCos, visit) {
  * `terrain`: floors are measured from this Blueprint's own lowest walkable surface (tiles, quadrants, basement);
  * otherwise from its origin (props and walls stand on the terrain of their tile).
  */
-function rasterize(triangles, slopeCos, terrain, groundCell = 0) {
-  if (!triangles.kinds.length && !groundCell) return null;
+function rasterize(triangles, slopeCos, terrain, groundCell = 0, colorTriangles = null) {
+  const colored = Boolean(colorTriangles?.colors.length);
+  if (!triangles.kinds.length && !groundCell && !colored) return null;
   let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
-  const v = triangles.vertices;
+  // The sprite spans the collision; a Blueprint without collision (decoration) spans its coloured geometry, at most
+  // two tiles wide.
+  const v = triangles.kinds.length || groundCell || !colored ? triangles.vertices : colorTriangles.vertices;
   for (let index = 0; index < v.length; index += 3) {
     minX = Math.min(minX, v[index]); maxX = Math.max(maxX, v[index]);
     minY = Math.min(minY, v[index + 1]); maxY = Math.max(maxY, v[index + 1]);
   }
+  if (v === colorTriangles?.vertices) { minX = Math.max(minX, -1600); maxX = Math.min(maxX, 1600); minY = Math.max(minY, -1600); maxY = Math.min(maxY, 1600); }
   // A tile always spans its cell (its ground may be missing, see GROUND_FALLBACK below).
   if (groundCell) {
     minX = Math.min(minX, -groundCell / 2); maxX = Math.max(maxX, groundCell / 2 - RESOLUTION / 2);
@@ -285,7 +356,24 @@ function rasterize(triangles, slopeCos, terrain, groundCell = 0) {
     data[p * 4] = r; data[p * 4 + 1] = g; data[p * 4 + 2] = b; data[p * 4 + 3] = 255;
     any = true;
   }
-  return any ? { width, height, originX, originY, data } : null;
+  // Colour of the highest visible surface under the plan cut (measured from the floor like the obstacles).
+  const colors = Buffer.alloc(size * 4);
+  if (colored) {
+    const top = new Float32Array(size).fill(-Infinity);
+    sampleColorTriangles(colorTriangles, (x, y, z, triangle) => {
+      const p = pixel(x, y);
+      if (p < 0) return;
+      const base = Number.isNaN(floor[p]) ? 0 : floor[p];
+      if (z - base > OBSTACLE_MAX || z <= top[p]) return;
+      top[p] = z;
+      colors[p * 4] = colorTriangles.colors[triangle * 3];
+      colors[p * 4 + 1] = colorTriangles.colors[triangle * 3 + 1];
+      colors[p * 4 + 2] = colorTriangles.colors[triangle * 3 + 2];
+      colors[p * 4 + 3] = 255;
+      any = true;
+    });
+  }
+  return any ? { width, height, originX, originY, data, colors: colored ? colors : null } : null;
 }
 
 /** Shelf packing of sprites into an atlas (max width 4096). */
@@ -303,11 +391,15 @@ function pack(sprites) {
   }
   const height = y + shelf + 1;
   const atlas = Buffer.alloc(width * height * 4);
+  const colors = Buffer.alloc(width * height * 4);
   for (const [index, [px, py]] of places) {
     const sprite = sprites[index];
-    for (let row = 0; row < sprite.height; row += 1) sprite.data.copy(atlas, ((py + row) * width + px) * 4, row * sprite.width * 4, (row + 1) * sprite.width * 4);
+    for (let row = 0; row < sprite.height; row += 1) {
+      sprite.data.copy(atlas, ((py + row) * width + px) * 4, row * sprite.width * 4, (row + 1) * sprite.width * 4);
+      sprite.colors?.copy(colors, ((py + row) * width + px) * 4, row * sprite.width * 4, (row + 1) * sprite.width * 4);
+    }
   }
-  return { width, height, atlas, places };
+  return { width, height, atlas, colors, places };
 }
 
 const round = (value, digits) => { const factor = 10 ** digits; const rounded = Math.round(value * factor) / factor; return Object.is(rounded, -0) ? 0 : rounded; };
@@ -392,7 +484,7 @@ export function compact(exportData, { mapId, hooks }) {
     actors,
     seeds,
     summary: null,
-    notice: "Plan schématique dessiné par l'outil à partir des collisions du jeu (aucune texture ni modèle). Graines générées par l'implémentation de CUE4Parse : elles ne correspondent pas à une partie réelle.",
+    notice: "Plan schématique dessiné par l'outil à partir des collisions du jeu, coloré avec la teinte moyenne de chaque matériau (aucune texture ni modèle). Graines générées par l'implémentation de CUE4Parse : elles ne correspondent pas à une partie réelle.",
     hooks,
   };
 }
@@ -497,22 +589,28 @@ export async function buildPlan({ map, seeds = "1-1000", skipExport = false, con
   const groundCell = (key) => (tileKeys.has(key) && singleCellInterior(exportData.blueprints[key]?.name ?? "") ? cell : 0);
   const sprites = keys.map((key) => {
     trace(`sprite ${exportData.blueprints[key]?.name ?? key}`);
-    return rasterize(blueprintTriangles(exportData.blueprints[key], exportData.meshes, context), slopeCos, terrainKeys.has(key), groundCell(key));
+    const info = exportData.blueprints[key];
+    return rasterize(blueprintTriangles(info, exportData.meshes, context), slopeCos, terrainKeys.has(key), groundCell(key), blueprintColorTriangles(info, exportData, context.geometry));
   });
   trace(`sprites (${skippedHuge} triangle(s) de plus de 200 m ignorés)`);
   skippedHuge = 0;
-  const { width, height, atlas, places } = pack(sprites);
+  const { width, height, atlas, colors, places } = pack(sprites);
+  const hasColors = sprites.some((sprite) => sprite?.colors);
   trace("atlas");
   for (const [index, [x, y]] of places) {
     const sprite = sprites[index];
     plan.blueprints[index].sprite = [x, y, sprite.width, sprite.height, round(sprite.originX, 2), round(sprite.originY, 2)];
   }
-  plan.atlas = { file: "atlas.png", width, height };
+  plan.atlas = { file: "atlas.png", width, height, ...(hasColors ? { colors: "colors.png" } : {}) };
+  if (!hasColors) plan.notice = plan.notice.replace(", coloré avec la teinte moyenne de chaque matériau", "");
   plan.summary = summarize(plan, context.plan, hooks);
   trace("résumé");
   const outDir = join(root, ".data/maps/web", map.id, "plan");
   await mkdir(outDir, { recursive: true });
   await sharp(atlas, { raw: { width, height, channels: 4 } }).png({ compressionLevel: 9, palette: false }).toFile(join(outDir, "atlas.png"));
+  // Flat colours compress well as an indexed PNG (lossless up to 256 colours, near-lossless above).
+  if (hasColors) await sharp(colors, { raw: { width, height, channels: 4 } }).png({ compressionLevel: 9, palette: true, quality: 100, dither: 0 }).toFile(join(outDir, "colors.png"));
+  else await rm(join(outDir, "colors.png"), { force: true });
   await writeFile(join(outDir, "plan.json"), JSON.stringify(plan));
   const seconds = (performance.now() - started) / 1000;
   return { mapId: map.id, seeds: plan.seeds.length, blueprints: plan.blueprints.length, sprites: places.size, atlas: `${width}×${height}`, summary: { playableBefore: plan.summary.playableBefore, playableAfter: plan.summary.playableAfter, generators: plan.summary.generators, coverage: plan.summary.coverage }, seconds: Math.round(seconds) };

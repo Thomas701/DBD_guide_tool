@@ -7,8 +7,8 @@
  *   node scripts/maps/publish-plans.mjs [--maps Mtr_Level_1,…]
  *
  * A plan holds no texture, no model and no game illustration: schematic sprites drawn by the tool from the
- * collision used for movement, and the placements of pre-generated seeds (docs/maps/HOSTING.md). The 3D files
- * (geometry, textures) stay in .data/maps/web (local only).
+ * collision used for movement, one flat average colour per material (colors.png), and the placements of
+ * pre-generated seeds (docs/maps/HOSTING.md). The 3D files (geometry, textures) stay in .data/maps/web (local only).
  */
 import { existsSync } from "node:fs";
 import { copyFile, mkdir, readdir, readFile, rm } from "node:fs/promises";
@@ -30,6 +30,10 @@ export async function publishPlans({ root, maps = null }) {
     await rm(join(target, id), { recursive: true, force: true });
     await mkdir(join(target, id), { recursive: true });
     for (const file of FILES) await copyFile(join(source, file), join(target, id, file));
+    if (plan.atlas.colors) {
+      if (!existsSync(join(source, plan.atlas.colors))) throw new Error(`Couleurs du plan absentes pour ${id}.`);
+      await copyFile(join(source, plan.atlas.colors), join(target, id, plan.atlas.colors));
+    }
     published.push(id);
   }
   // Map icons, published like the perk and killer icons of the site (validated by the project owner, 2026-12-04).

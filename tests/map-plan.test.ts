@@ -7,10 +7,10 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 import {
-  colorizePlan, completeGenerators, composeData, countCategories, defaultRules, expandSeed, multiply, planImageSize, planPosition, planYaw,
+  colorizePlan, completeGenerators, composeData, countCategories, DEFAULT_PLAN_STYLE, defaultRules, expandSeed, multiply, planImageSize, planPosition, planYaw,
   playabilityIssues, seedObjects, seedPoints, spriteTransform, type PlanFile, type PlanSeed,
 } from "../src/services/map-plan/plan.js";
-import { distanceMetres, fitView, pick, scaleBar, toPlan, toScreen, zoomAt } from "../src/services/map-plan/view.js";
+import { distanceMetres, fitView, pick, rotateView, scaleBar, toPlan, toScreen, zoomAt, type PlanView } from "../src/services/map-plan/view.js";
 
 const close = (actual: number, expected: number, epsilon = 1e-6) => assert.ok(Math.abs(actual - expected) < epsilon, `${actual} ≠ ${expected}`);
 
@@ -153,6 +153,30 @@ test("composeData : maximum par canal, pixels transparents ignorés", () => {
   assert.deepEqual([...colored.slice((14 * width + 13) * 4, (14 * width + 13) * 4 + 3)], [201, 164, 106]);
 });
 
+test("composeData : couleurs de la map, la surface la plus haute l'emporte", () => {
+  // Two Blueprints drawn on the same image pixel (10, 9): A (data + colour) then B (colour only, no collision).
+  const compose = (aData: number[], bHeight: number) => {
+    const plan: PlanFile = { ...syntheticPlan(), atlas: { file: "atlas.png", width: 2, height: 1, colors: "colors.png" }, matrices: [IDENTITY, translate(0, 0, bHeight)],
+      blueprints: [{ name: "BP_A_C", sprite: [0, 0, 1, 1, 0, 10] }, { name: "BP_B_C", sprite: [1, 0, 1, 1, 0, 10] }], tiles: [[0, 0, [], []], [1, 1, [], []]], actors: [], seeds: [{ seed: 1, t: [0, 1], a: [], g: 0 }] };
+    const data = new Uint8ClampedArray([...aData, 0, 0, 0, 0]);
+    const colors = new Uint8ClampedArray([0, 200, 0, 255, 200, 0, 0, 255]);
+    const composed = composeData(plan, { data, width: 2, colors }, plan.seeds[0]!);
+    const p = (9 * composed.width + 10) * 4;
+    return { color: [...composed.colors!.slice(p, p + 4)], composed };
+  };
+  // Floor at 0 cm and B at the same height: the instance drawn last wins (children over their parent).
+  assert.deepEqual(compose([100, 0, 0, 255], 0).color, [200, 0, 0, 255]);
+  // A 2 m wall hides B lying on the ground…
+  assert.deepEqual(compose([100, 100, 0, 255], 0).color, [0, 200, 0, 255]);
+  // …but not B placed 5 m higher.
+  assert.deepEqual(compose([100, 100, 0, 255], 500).color, [200, 0, 0, 255]);
+  // Colouring: the material colour replaces the schematic palette (flat floor: no relief shading).
+  const { composed } = compose([100, 0, 0, 255], 0);
+  const p = (9 * composed.width + 10) * 4;
+  assert.deepEqual([...colorizePlan(composed.data, composed.width, composed.height, undefined, composed.colors).slice(p, p + 3)], [200, 0, 0]);
+  assert.notDeepEqual([...colorizePlan(composed.data, composed.width, composed.height, { ...DEFAULT_PLAN_STYLE, colors: false }, composed.colors).slice(p, p + 3)], [200, 0, 0]);
+});
+
 test("vue : plan ↔ écran, zoom autour d'un point, ajustement, échelle et sélection", () => {
   const frame = { resolution: 12.5, bounds: { minX: -1000, maxX: 1000, minY: -500, maxY: 500 } };
   const view = { scale: 2, x0: 30, y0: -10 };
@@ -172,6 +196,38 @@ test("vue : plan ↔ écran, zoom autour d'un point, ajustement, échelle et sé
   assert.equal(pick(frame, view, positions, px + 3, py, 10), 1);
   assert.equal(pick(frame, view, positions, px + 40, py, 10), -1);
   close(distanceMetres([0, 0, 0], [300, 400, 999]), 5);
+});
+
+test("vue : rotation de 90° à droite et à gauche autour du centre de l'écran", () => {
+  // Image 200 × 100 pixels (r = 10 cm): x ∈ [−1000, 1000], y ∈ [−500, 500].
+  const frame = { resolution: 10, bounds: { minX: -1000, maxX: 1000, minY: -500, maxY: 500 } };
+  const base: PlanView = { scale: 2, x0: 10, y0: 20 };
+  const right = rotateView(frame, base, 1, 400, 300);
+  assert.equal(right.rotation, 1);
+  // The point under the centre stays there.
+  const centre = toPlan(frame, base, 400, 300);
+  const [cx, cy] = toScreen(frame, right, centre[0], centre[1]);
+  close(cx, 400); close(cy, 300);
+  // North (+y in the plan, up on screen) points to the right after a quarter turn to the right.
+  const [ax, ay] = toScreen(frame, right, 0, 0);
+  const [nx, ny] = toScreen(frame, right, 0, 100);
+  close(ny - ay, 0); assert.ok(nx > ax);
+  // East (+x) points down.
+  const [ex, ey] = toScreen(frame, right, 100, 0);
+  close(ex - ax, 0); assert.ok(ey > ay);
+  // Every rotation inverts exactly, and four turns (either way) give the starting view back.
+  let view = base;
+  for (const turns of [1, 1, -1, 1, 1, 1] as const) {
+    view = rotateView(frame, view, turns, 400, 300);
+    const [sx, sy] = toScreen(frame, view, 123, -321);
+    const [x, y] = toPlan(frame, view, sx, sy);
+    close(x, 123); close(y, -321);
+  }
+  const left = rotateView(frame, rotateView(frame, base, -1, 400, 300), 1, 400, 300);
+  assert.equal(left.rotation, 0); close(left.x0, base.x0); close(left.y0, base.y0);
+  // A quarter turn fits the image on its side.
+  const fit = fitView(200, 100, { width: 800, height: 600 }, 0, 1);
+  close(fit.scale, 3); close(fit.x0, 250); close(fit.y0, 0);
 });
 
 // Published plans: the issues stored by the build are the ones the viewer recomputes.

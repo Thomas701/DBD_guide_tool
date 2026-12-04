@@ -15,7 +15,7 @@ using Newtonsoft.Json.Linq;
 namespace DbdExtractor;
 
 /// <summary>
-/// export-plan --package &lt;tiled map&gt; --seeds 1-1000 --out plan-export.json [--collision true|false]
+/// export-plan --package &lt;tiled map&gt; --seeds 1-1000 --out plan-export.json [--collision true|false] [--colors true|false]
 ///
 /// Read-only. Data of the 2D plan viewer:
 ///   - seeds: the procedural layout of every seed (CUE4Parse's FProceduralLevelLayout, regenerated from one map
@@ -25,6 +25,8 @@ namespace DbdExtractor;
 ///     transform, child actors attached by default, actor spawned when a tile activates an empty spawner) and the
 ///     collision of its own components (not of its child actors), in its local frame.
 ///   - meshes: collision of the meshes (simple shapes, render triangles when the collision is the render mesh).
+///   - renders, materials (unless --colors false): simplified render geometry of the visible static meshes and one
+///     average colour per material (see <see cref="PlanColors"/>); components list their material per slot.
 /// Expanding a seed (tile → slots → children…) gives the same actor tree as DeadByDaylightMapDto for that seed.
 /// </summary>
 public static class PlanCommands
@@ -37,6 +39,7 @@ public static class PlanCommands
         var output = Path.GetFullPath(options.GetValueOrDefault("out") ?? throw new ExtractorException("--out is required."));
         var seeds = LayoutCommands.ParseSeeds(options.GetValueOrDefault("seeds") ?? "1-100").ToArray();
         var withCollision = options.GetValueOrDefault("collision") != "false";
+        var withColors = withCollision && options.GetValueOrDefault("colors") != "false";
         var map = provider.LoadPackage(package).GetExports().OfType<UPaperTileMap>().FirstOrDefault()
             ?? throw new ExtractorException($"No UPaperTileMap in {package}.");
 
@@ -73,7 +76,7 @@ public static class PlanCommands
         var layoutSeconds = timer.Elapsed.TotalSeconds;
 
         var blueprintTimer = Stopwatch.StartNew();
-        var walker = new CollisionCommands.Walker(provider);
+        var walker = new CollisionCommands.Walker(provider) { Colors = withColors ? new PlanColors() : null };
         registry.DescribeAll(walker, withCollision);
         var blueprintSeconds = blueprintTimer.Elapsed.TotalSeconds;
 
@@ -100,11 +103,18 @@ public static class PlanCommands
             json.WriteStartObject();
             foreach (var (path, mesh) in walker.Meshes.OrderBy(entry => entry.Key, StringComparer.Ordinal)) { json.WritePropertyName(path); mesh.Write(json); }
             json.WriteEndObject();
+            walker.Colors?.Write(json);
             json.WritePropertyName("stats");
             json.WriteStartObject();
             Write(json, "seeds", seedRecords.Count);
             Write(json, "blueprints", registry.All.Count);
             Write(json, "meshes", walker.Meshes.Count);
+            if (walker.Colors != null)
+            {
+                Write(json, "materials", walker.Colors.Materials.Count);
+                Write(json, "coloredMaterials", walker.Colors.Materials.Count(entry => entry.Value != null));
+                Write(json, "colorFailures", walker.Colors.Failures);
+            }
             Write(json, "definitionSeconds", Math.Round(definitionSeconds, 2));
             Write(json, "layoutSeconds", Math.Round(layoutSeconds, 2));
             Write(json, "blueprintSeconds", Math.Round(blueprintSeconds, 2));

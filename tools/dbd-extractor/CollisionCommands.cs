@@ -98,6 +98,8 @@ public static class CollisionCommands
         public readonly Dictionary<string, MeshCollision> Meshes = new(StringComparer.Ordinal);
         public readonly List<ComponentCollision> Components = [];
         public int Unresolved;
+        /// <summary>When set (export-plan), the render geometry and material colours of the static meshes are read too.</summary>
+        public PlanColors? Colors;
         readonly Dictionary<string, List<UBlueprintGeneratedClass>> chains = new(StringComparer.OrdinalIgnoreCase);
         readonly Dictionary<(string, string), UObject?> components = [];
 
@@ -150,6 +152,7 @@ public static class CollisionCommands
                 };
                 var entry = new ComponentCollision(path, kind, source?.ExportType ?? "StaticMeshComponent", visible, world) { Mesh = meshPath };
                 if (component is InstancedStaticMeshComponentDto instanced) entry.Instances = instanced.Transforms.Select(transform => transform * world).ToArray();
+                if (Colors != null && visible) entry.Materials = Colors.ComponentMaterials(meshPath, mesh);
                 // Foliage instances are created from the foliage component, not from a component template.
                 entry.Body = source != null ? BodySettings.Read(source, Meshes[meshPath]) : BodySettings.Foliage(Meshes[meshPath]);
                 if (source == null && kind != "instances") Unresolved++;
@@ -241,6 +244,8 @@ public static class CollisionCommands
         public FTransform[]? Instances;
         public float[]? Size;
         public BodySettings? Body;
+        /// <summary>Material path per material slot (export-plan colours), null entries for slots without material.</summary>
+        public string?[]? Materials;
 
         public void Write(JsonWriter json)
         {
@@ -250,6 +255,13 @@ public static class CollisionCommands
             Prop(json, "type", type);
             Prop(json, "visible", visible);
             if (Mesh != null) Prop(json, "mesh", Mesh);
+            if (Materials != null)
+            {
+                json.WritePropertyName("materials");
+                json.WriteStartArray();
+                foreach (var material in Materials) json.WriteValue(material);
+                json.WriteEndArray();
+            }
             if (Size != null) { json.WritePropertyName("size"); WriteFloats(json, Size); }
             json.WritePropertyName("matrix");
             WriteFloats(json, Matrix(world));

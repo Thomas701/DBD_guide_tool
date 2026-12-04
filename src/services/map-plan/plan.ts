@@ -82,7 +82,8 @@ export interface PlanFile {
   /** Plan-frame bounds of the composed image (cm). */
   bounds: { minX: number; maxX: number; minY: number; maxY: number };
   grid: { width: number; height: number; tileSize: number };
-  atlas: { file: string; width: number; height: number };
+  /** Data atlas, and the colour atlas (same layout) when the build had the material colours. */
+  atlas: { file: string; width: number; height: number; colors?: string };
   strings: readonly string[];
   matrices: readonly PlanMatrix[];
   blueprints: readonly PlanBlueprint[];
@@ -308,6 +309,8 @@ export function spriteTransform(plan: Pick<PlanFile, "resolution" | "bounds">, s
 }
 
 export interface PlanStyle {
+  /** Colours of the game's materials (when the plan has them) instead of the schematic palette. */
+  colors: boolean;
   relief: boolean;
   upperFloors: boolean;
   foliage: boolean;
@@ -315,7 +318,7 @@ export interface PlanStyle {
   focus?: readonly [number, number, number, number] | undefined;
 }
 
-export const DEFAULT_PLAN_STYLE: PlanStyle = { relief: true, upperFloors: true, foliage: true };
+export const DEFAULT_PLAN_STYLE: PlanStyle = { colors: true, relief: true, upperFloors: true, foliage: true };
 
 /** Obstacle classes of the plan legend (height above the floor, cm). */
 export const OBSTACLE_CLASSES = [
@@ -324,11 +327,18 @@ export const OBSTACLE_CLASSES = [
   { id: "wall", label: "Mur ou obstacle haut (> 1,8 m)", min: 180, color: [232, 228, 218] },
 ] as const;
 
+/** Schematic colour of tree trunks. */
+export const TREE_COLOR = [52, 92, 58] as const;
+
 /**
  * Colours the composed data image of a seed (channels described in scripts/maps/build-plan.mjs) into RGBA.
- * Pure function (no DOM): used by the viewer and by the build's previews.
+ * With `colors` (composed colour image) and `style.colors`, each pixel takes the colour of the game's material seen
+ * from above, shaded by the relief, with walls outlined so the layout stays readable; pixels without a known colour
+ * keep the schematic palette. Pure function (no DOM): used by the viewer and by the build's previews.
  */
-export function colorizePlan(data: ArrayLike<number>, width: number, height: number, style: PlanStyle = DEFAULT_PLAN_STYLE): Uint8ClampedArray {
+export function colorizePlan(data: ArrayLike<number>, width: number, height: number, style: PlanStyle = DEFAULT_PLAN_STYLE, colors?: ArrayLike<number> | null): Uint8ClampedArray {
+  const useColors = Boolean(colors && style.colors);
+  const obstacleAt = (x: number, y: number): number => (x < 0 || y < 0 || x >= width || y >= height ? 0 : data[(y * width + x) * 4 + 1]! * 2);
   const out = new Uint8ClampedArray(width * height * 4);
   const floorAt = (x: number, y: number, fallback: number): number => {
     if (x < 0 || y < 0 || x >= width || y >= height) return fallback;
@@ -343,8 +353,29 @@ export function colorizePlan(data: ArrayLike<number>, width: number, height: num
       const obstacle = g * 2;
       let color: [number, number, number];
       const wallClass = obstacle >= 35 ? [...OBSTACLE_CLASSES].reverse().find((item) => obstacle >= item.min) : undefined;
-      if (wallClass && b === 200) {
-        color = [52, 92, 58];
+      const material = useColors && colors![p + 3] ? [colors![p]!, colors![p + 1]!, colors![p + 2]!] as [number, number, number] : null;
+      if (material) {
+        color = material;
+        if (style.relief && r && !wallClass) {
+          const z = r * 20;
+          const dzdx = (floorAt(x + 1, y, z) - floorAt(x - 1, y, z)) / 25;
+          const dzdy = (floorAt(x, y + 1, z) - floorAt(x, y - 1, z)) / 25;
+          const shade = Math.max(0.6, Math.min(1.4, 1 + (-dzdx - dzdy) * 0.3));
+          color = [color[0] * shade, color[1] * shade, color[2] * shade];
+        }
+        if (wallClass) {
+          // Obstacles stay readable on any ground: their material colour lightened towards the schematic colour of
+          // their class (walls almost white, as in the schematic plan).
+          // Tree trunks lean towards the schematic tree green instead.
+          const [mix, target] = b === 200 ? [0.5, TREE_COLOR] : [wallClass.id === "wall" ? 0.6 : wallClass.id === "medium" ? 0.35 : 0.15, wallClass.color];
+          color = [color[0] * (1 - mix) + target[0] * mix, color[1] * (1 - mix) + target[1] * mix, color[2] * (1 - mix) + target[2] * mix];
+        } else {
+          // Dark edge on the ground along walls and high obstacles (like a cast shadow), so thin walls stand out.
+          const higher = Math.max(obstacleAt(x - 1, y), obstacleAt(x + 1, y), obstacleAt(x, y - 1), obstacleAt(x, y + 1));
+          if (higher - obstacle >= 90) color = [color[0] * 0.5, color[1] * 0.5, color[2] * 0.5];
+        }
+      } else if (wallClass && b === 200) {
+        color = [...TREE_COLOR];
       } else if (wallClass) {
         color = [wallClass.color[0], wallClass.color[1], wallClass.color[2]];
       } else {
@@ -360,7 +391,7 @@ export function colorizePlan(data: ArrayLike<number>, width: number, height: num
         }
         if (obstacle > 0) color = [color[0] * 0.85, color[1] * 0.85, color[2] * 0.85];
       }
-      if (style.foliage && b === 100 && !wallClass) color = [color[0] * 0.7 + 40 * 0.3, color[1] * 0.7 + 110 * 0.3, color[2] * 0.7 + 50 * 0.3];
+      if (style.foliage && b === 100 && !wallClass && !material) color = [color[0] * 0.7 + 40 * 0.3, color[1] * 0.7 + 110 * 0.3, color[2] * 0.7 + 50 * 0.3];
       if (style.upperFloors && b === 255 && !wallClass && ((x + y) & 7) < 2) color = [color[0] * 0.6 + 120 * 0.4, color[1] * 0.6 + 170 * 0.4, color[2] * 0.6 + 220 * 0.4];
       if (style.focus && (x < style.focus[0] || y < style.focus[1] || x >= style.focus[2] || y >= style.focus[3])) {
         const grey = (color[0] + color[1] + color[2]) / 3;
@@ -389,9 +420,15 @@ export function planImageSize(plan: Pick<PlanFile, "bounds" | "resolution">): { 
  * Composes the data image of a seed without a canvas (per-channel maximum, nearest pixel): used by tests and
  * previews. The viewer does the same with canvas "lighten" compositing.
  */
-export function composeData(plan: PlanFile, atlas: { data: ArrayLike<number>; width: number }, seed: PlanSeed): { data: Uint8ClampedArray; width: number; height: number } {
+export function composeData(plan: PlanFile, atlas: { data: ArrayLike<number>; width: number; colors?: ArrayLike<number> | null }, seed: PlanSeed): { data: Uint8ClampedArray; width: number; height: number; colors: Uint8ClampedArray | null } {
   const { width, height } = planImageSize(plan);
   const data = new Uint8ClampedArray(width * height * 4);
+  // Colours: the highest surface wins (its height comes from the data channels: floor + obstacle, plus the
+  // instance's height; a coloured pixel without collision lies at the instance's origin). Ties go to the instance
+  // drawn last (children after their parent).
+  const sourceColors = atlas.colors ?? null;
+  const colors = sourceColors ? new Uint8ClampedArray(width * height * 4) : null;
+  const top = sourceColors ? new Float32Array(width * height).fill(-Infinity) : null;
   expandSeed(plan, seed, ({ blueprint, matrix }) => {
     const sprite = plan.blueprints[blueprint]?.sprite;
     if (!sprite) return;
@@ -405,6 +442,7 @@ export function composeData(plan: PlanFile, atlas: { data: ArrayLike<number>; wi
     const y1 = Math.min(height - 1, Math.ceil(Math.max(...corners.map((point) => point[1]!))));
     const det = a * d - b * c;
     if (Math.abs(det) < 1e-9) return;
+    const z0 = matrix[14]!;
     for (let v = y0; v <= y1; v += 1) {
       for (let u = x0; u <= x1; u += 1) {
         const du = u + 0.5 - e, dv = v + 0.5 - f;
@@ -412,11 +450,19 @@ export function composeData(plan: PlanFile, atlas: { data: ArrayLike<number>; wi
         const j = Math.floor((-b * du + a * dv) / det);
         if (i < 0 || j < 0 || i >= sw || j >= sh) continue;
         const source = ((sy + j) * atlas.width + sx + i) * 4;
-        if (!atlas.data[source + 3]) continue;
         const target = (v * width + u) * 4;
+        if (sourceColors && sourceColors[source + 3]) {
+          const floor = atlas.data[source + 3] && atlas.data[source] ? atlas.data[source]! * 20 - 2000 : 0;
+          const z = z0 + floor + (atlas.data[source + 3] ? atlas.data[source + 1]! * 2 : 0);
+          if (z >= top![target / 4]!) {
+            top![target / 4] = z;
+            colors![target] = sourceColors[source]!; colors![target + 1] = sourceColors[source + 1]!; colors![target + 2] = sourceColors[source + 2]!; colors![target + 3] = 255;
+          }
+        }
+        if (!atlas.data[source + 3]) continue;
         for (let channel = 0; channel < 4; channel += 1) if (atlas.data[source + channel]! > data[target + channel]!) data[target + channel] = atlas.data[source + channel]!;
       }
     }
   });
-  return { data, width, height };
+  return { data, width, height, colors };
 }

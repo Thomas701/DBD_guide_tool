@@ -11,7 +11,7 @@
 | Navigation et occultants (`nav.bin`, `vis.bin`, `nav.json`) dérivés des collisions du jeu | `.data/maps/web` | **non** (même règle que la géométrie) |
 | Collisions brutes (`.data/maps/collision`) et configurations légères (`.data/maps/layouts`) | disque local | **non** |
 | Statistiques stratégiques (`analysis.json`) : nombres uniquement, recopiés dans le manifeste (`strategy`) | manifeste | oui (métadonnées) |
-| **Plan 2D** (`public/map-plans/<map>/plan.json` + `atlas.png`) : sprites schématiques dessinés par l'outil, placements de 1 000 graines pré-générées | dépôt Git | **oui** (validé par le propriétaire du projet le 2026-12-03) |
+| **Plan 2D** (`public/map-plans/<map>/plan.json` + `atlas.png` + `colors.png`) : sprites schématiques dessinés par l'outil, une couleur moyenne par matériau, placements de 1 000 graines pré-générées | dépôt Git | **oui** (validé par le propriétaire du projet le 2026-12-03) |
 
 Sans hôte de fichiers configuré, le site publié affiche la liste des maps, leurs statistiques et le **plan 2D** ; le
 visualiseur 3D n'est disponible qu'en développement local (`npm run dev` sert `.data/maps/web` sous `/map-assets/`,
@@ -25,6 +25,11 @@ projet. Il ne contient **aucun modèle, aucune texture, aucune illustration** du
 - `atlas.png` : pour chaque Blueprint, une vue de dessus **dessinée par l'outil** à partir des collisions de
   déplacement (12,5 cm par pixel). Les canaux sont des données (hauteur du sol, hauteur d'obstacle, classe), pas
   des couleurs : le navigateur les colore lui-même (`colorizePlan`). Aucun maillage de rendu n'est publié ;
+- `colors.png` (même disposition) : pour chaque pixel de sprite, une **couleur unie** : la teinte moyenne du
+  matériau de la surface vue de dessus sous 2 m (moyenne de la plus petite mip de sa texture de couleur, calculée
+  localement par l'extracteur, `tools/dbd-extractor/PlanColors.cs`). Aucune texture, aucun motif, aucune
+  coordonnée de texture n'est publié : une seule couleur par matériau, demandée par le propriétaire du projet le
+  2026-12-04 pour que le plan ressemble à la map et aide à s'y repérer ;
 - `plan.json` : identifiants de classes, matrices de placement et choix de chaque graine (tuiles, emplacements
   actifs, objets), plus les emplacements possibles et leur fréquence.
 

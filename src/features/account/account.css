@@ -29,8 +29,11 @@
 .statistics-connection details { margin-top: 1rem; color: #c1c5ce; }
 .statistics-connection summary { cursor: pointer; }
 /* Locked site until Behaviour is associated (BehaviourSyncGate). */
-.behaviour-gate { min-height: calc(100dvh - 3rem); }
-.account-card.behaviour-gate-card { width: min(100%, 46rem); }
+/* On desktop html, body and #root do not scroll (styles.css): the gate scrolls itself. The card is centred with auto
+   margins so that a card taller than the window starts at the top instead of being cut off above. */
+.behaviour-gate { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; place-items: start center; scrollbar-color: #3c4348 transparent; }
+.account-card.behaviour-gate-card { width: min(100%, 46rem); margin: auto 0; }
+@media (max-width: 900px) { .behaviour-gate { min-height: calc(100dvh - 3rem); overflow: visible; } }
 .behaviour-gate-card h1 { margin: .25rem 0 .75rem; }
 .behaviour-gate-lead { color: #d6d9de; line-height: 1.6; }
 .behaviour-gate-steps { display: grid; gap: .65rem; margin: 1.25rem 0; padding-left: 1.5rem; color: #d6d9de; line-height: 1.55; }

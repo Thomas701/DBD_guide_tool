@@ -146,13 +146,16 @@ async function readPlan(directory) {
   if (!existsSync(planPath) || !existsSync(atlasPath)) return null;
   const [planText, atlas] = await Promise.all([readFile(planPath), readFile(atlasPath)]);
   const plan = JSON.parse(planText.toString("utf8"));
+  // Colours of the map (optional): part of the version too, so that a colour-only change refreshes the caches.
+  const colorsPath = plan.atlas.colors ? join(directory, plan.atlas.colors) : null;
+  const colors = colorsPath && existsSync(colorsPath) ? await readFile(colorsPath) : Buffer.alloc(0);
   return {
-    version: createHash("sha256").update(planText).update(atlas).digest("hex").slice(0, 12),
+    version: createHash("sha256").update(planText).update(atlas).update(colors).digest("hex").slice(0, 12),
     seeds: plan.summary.seeds,
     playableBefore: plan.summary.playableBefore,
     playableAfter: plan.summary.playableAfter,
     potential: Object.fromEntries(Object.entries(plan.summary.potential).map(([category, points]) => [category, points.length])),
-    bytes: planText.length + atlas.length,
+    bytes: planText.length + atlas.length + colors.length,
   };
 }
 

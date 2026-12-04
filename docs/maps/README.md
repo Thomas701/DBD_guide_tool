@@ -131,22 +131,29 @@ actifs, quels objets sont posés. Chaque Blueprint que ces choix peuvent placer 
   `SurvivorPawn`) : R = hauteur du sol, G = hauteur d'obstacle (coupée à 2 m), B = étage au-dessus / arbre /
   feuillage, A = couverture. Les sols surélevés de plus de 12 m² (planchers, porches) restent du sol, les petits
   volumes surélevés (caisses, rochers) sont des obstacles ;
+- une **image de couleurs** de même taille (`colors.png`) : la couleur de la surface visible la plus haute sous la
+  coupe de 2 m (sol, dessus des murs et des objets ; toits et feuillages hauts retirés). Chaque matériau est une
+  couleur unie, moyenne de sa texture de couleur (extracteur, `PlanColors.cs`, maillages de rendu simplifiés à
+  ≤ 3 000 triangles) ;
 - ses emplacements (enfants placés, apparitions de tuile, variations de composants) et les emplacements possibles
   qu'il déclare (`UTileSpawnPoint`, `UActorSpawner`).
 
 Le navigateur parcourt tuile → emplacements → acteurs enfants (`expandSeed`, `src/services/map-plan/plan.ts`, même
 logique que `DeadByDaylightMapDto` de CUE4Parse : validée objet par objet sur 100 graines de Garden of Joy), compose
-les sprites par maximum de chaque canal (`composeData`) puis les colore (`colorizePlan`).
+les sprites par maximum de chaque canal (`composeData`) puis les colore (`colorizePlan`). Les couleurs sont composées
+par hauteur (la surface la plus haute l'emporte) ; les murs sont éclaircis et soulignés d'une ombre pour rester
+lisibles. L'interrupteur « Couleurs de la map » de la légende revient à la palette schématique. Les boutons ⟲ 90° /
+90° ⟳ (touches `[` `]`) font pivoter le plan ; l'orientation est mémorisée par map.
 
 ### Chaîne
 
 ```bash
 npm run build:data                                    # compile le moteur partagé (dist/)
-node scripts/maps/build-plan.mjs --all --jobs 4       # export-plan (lecture seule, ~5 min/map) + plan.json + atlas.png
+node scripts/maps/build-plan.mjs --all --jobs 4       # export-plan (lecture seule, ~5 min/map) + plan.json + atlas.png + colors.png
 node scripts/maps/build-plan.mjs --all --skip-export  # reconstruit les plans depuis les exports (~10 s/map)
 node scripts/maps/publish-plans.mjs                   # copie vers public/map-plans
 node scripts/maps/build-manifest.mjs                  # résumé + version de chaque plan dans le manifeste
-node scripts/maps/plan-preview.mjs <map> <graine> <sortie.png>   # aperçu PNG identique au visualiseur
+node scripts/maps/plan-preview.mjs <map> <graine> <sortie.png> [--schematic]   # aperçu PNG identique au visualiseur
 ```
 
 `dbd-extractor export-plan` régénère les graines avec `FProceduralLevelLayout.Regenerate(seed)` sur une définition de
