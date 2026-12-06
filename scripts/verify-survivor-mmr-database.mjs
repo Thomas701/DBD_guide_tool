@@ -22,6 +22,8 @@ const cases = [performanceMatch("a", 4, false), performanceMatch("b", 0, true, f
   { ...performanceMatch("bp"), score: 100_000 },
   { ...performanceMatch("contradiction"), emblemIconLabels: ["Benevolent - Bronze"] },
   { ...performanceMatch("cancelled"), resultLabel: "Cancelled" },
+  { ...performanceMatch("disconnected", 0, false), resultLabel: "Disconnected", score: 0, emblemIconUrls: [] },
+  { ...performanceMatch("disconnected-alone", 0, false), resultLabel: "Disconnected", score: 0, emblemIconUrls: [], participants: [] },
   { ...performanceMatch("shared-a"), sharedMatchId: "a".repeat(64) },
   { ...performanceMatch("shared-b"), sharedMatchId: "a".repeat(64) },
   killerMatch("k1", ["Sacrificed", "Sacrificed", "Disconnected", "Escaped"], 3),

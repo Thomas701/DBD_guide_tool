@@ -26,6 +26,7 @@ import { communityRpc, type CommunityPlayer } from "../../services/community.js"
 import { invalidateLeaderboard } from "../../services/leaderboard.js";
 import { invalidatePublicStatistics } from "../../services/public-statistics.js";
 import { PlayerStatisticsButton } from "../../components/PlayerStatisticsButton.js";
+import { PerkDescriptionDialog, usePerkName } from "./PerkDescriptionDialog.js";
 
 type StatisticsTab = "overview" | "mmr" | "history";
 type QueueFilter = string;
@@ -580,10 +581,12 @@ function ParticipantDetails({ match, available, onClose, onInspectPlayer }: { ma
 }
 
 function MatchLoadout({ match, loadout }: { match: MatchHistoryEntry; loadout: MatchLoadoutSummary }) {
+  const [selectedPerk, setSelectedPerk] = useState<LoadoutAsset | null>(null);
   const hasEquipment = Boolean(loadout.power || loadout.item || loadout.addons.length || loadout.offering);
   return <div className="statistics-match-loadout" aria-label="Loadout de la partie">
+    {selectedPerk && <PerkDescriptionDialog icon={selectedPerk} onClose={() => setSelectedPerk(null)} />}
     {loadout.roles.length > 0 && <LoadoutGroup title={match.queueLabel === "2v8" ? "Rôles" : "Classes"} icons={loadout.roles} />}
-    {loadout.perks.length > 0 && <LoadoutGroup title="Perks" icons={loadout.perks} perk />}
+    {loadout.perks.length > 0 && <LoadoutGroup title="Perks" icons={loadout.perks} onPerkClick={setSelectedPerk} />}
     {loadout.perks.length > 0 && hasEquipment && <span className="statistics-loadout-divider" aria-hidden="true" />}
     {loadout.power && <LoadoutGroup title="Pouvoir" icons={[loadout.power]} />}
     {loadout.item && <LoadoutGroup title="Objet" icons={[loadout.item]} />}
@@ -793,11 +796,13 @@ function buildMmrChartPoints(events: readonly MmrEvent[], range: MmrRange): MmrC
   ];
 }
 
-function LoadoutGroup({ title, icons, perk = false }: { title: string; icons: readonly LoadoutAsset[]; perk?: boolean }) {
+function LoadoutGroup({ title, icons, onPerkClick }: { title: string; icons: readonly LoadoutAsset[]; onPerkClick?: (perk: LoadoutAsset) => void }) {
   return <div className="statistics-loadout-group-card" data-kind={title.toLowerCase()}>
     <span className="sr-only">{title}</span>
     <div className="statistics-loadout-group">
-      {icons.map((icon, index) => <IconTile iconUrl={icon.url} key={`${title}-${index}-${icon.url}`} label={icon.label} perk={perk} />)}
+      {icons.map((icon, index) => onPerkClick
+        ? <PerkTile icon={icon} key={`${title}-${index}-${icon.url}`} onClick={() => onPerkClick(icon)} />
+        : <IconTile iconUrl={icon.url} key={`${title}-${index}-${icon.url}`} label={icon.label} />)}
     </div>
   </div>;
 }
@@ -817,8 +822,13 @@ function ParticipantCard({ participant, onClick }: { participant: MatchHistoryPa
   </button>;
 }
 
-function IconTile({ iconUrl, label, perk = false }: { iconUrl: string; label: string; perk?: boolean }) {
-  return <span className={`statistics-loadout-icon${perk ? " perk" : ""}`} title={label} data-label={label} aria-label={label}>{iconUrl ? <img src={statisticsImage(iconUrl, label) ?? undefined} alt="" loading="lazy" /> : <span>?</span>}</span>;
+function IconTile({ iconUrl, label }: { iconUrl: string; label: string }) {
+  return <span className="statistics-loadout-icon" title={label} data-label={label} aria-label={label}>{iconUrl ? <img src={statisticsImage(iconUrl, label) ?? undefined} alt="" loading="lazy" /> : <span>?</span>}</span>;
+}
+
+function PerkTile({ icon, onClick }: { icon: LoadoutAsset; onClick: () => void }) {
+  const name = usePerkName()(icon);
+  return <button type="button" className="statistics-loadout-icon perk" data-label={name} aria-label={`Description de ${name}`} onClick={onClick}>{icon.url ? <img src={statisticsImage(icon.url, icon.label) ?? undefined} alt="" loading="lazy" /> : <span>?</span>}</button>;
 }
 
 function SyncStatusPanel({ status, syncing }: { status: StatisticsStatus | null; syncing: boolean }) {

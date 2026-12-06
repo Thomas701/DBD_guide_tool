@@ -12,6 +12,7 @@ import { AdministrationView } from "./features/account/AdministrationView.js";
 import { LeaderboardView } from "./features/statistics/LeaderboardView.js";
 import type { AdministrationUser, CommunityPlayer } from "./services/community.js";
 import { PlayerStatisticsDialog } from "./features/statistics/PlayerStatisticsDialog.js";
+import { PerkTextsProvider } from "./features/statistics/PerkDescriptionDialog.js";
 import { mergeDescriptions, readSharedPerks, saveSharedDescription, saveSharedPerkName, type SharedPerks } from "./services/shared-perks.js";
 import { killers, perks, survivors } from "./app/catalog.js";
 import { MAX_BUILD_PERKS, type Build } from "./domain/build.js";
@@ -120,6 +121,7 @@ export default function App({ isAdmin = !isHostedApp, canManageAccounts = !isHos
   const [nameRepository] = useState(() => createDescriptionOverrideRepository("dbd-build-tool.perk-name-overrides"));
   const [localNames, setLocalNames] = useState(nameRepository.overrides);
   const perkNames = isHostedApp ? sharedPerks.names : localNames;
+  const perkTexts = useMemo(() => ({ descriptionOverrides, perkNames }), [descriptionOverrides, perkNames]);
   const [categoryRepositoryState] = useState(createCategoryOverrideRepository);
   const [categoryOverrides, setCategoryOverrides] = useState<Record<string, PerkCategory[]>>(categoryRepositoryState.overrides);
   const [tierRepositoryState] = useState(createTierOverrideRepository);
@@ -912,6 +914,7 @@ export default function App({ isAdmin = !isHostedApp, canManageAccounts = !isHos
   }, [activeView]);
 
   return (
+    <PerkTextsProvider value={perkTexts}>
     <div className="app-shell">
       {!isHostedApp && !readOnly && <StatisticsAutoSync serverUrl={currentAssistantServerUrl()} onSchedule={setNextStatisticsSyncAt} />}
       <Topbar
@@ -937,7 +940,7 @@ export default function App({ isAdmin = !isHostedApp, canManageAccounts = !isHos
 
       <BlindTestView active={activeView === "blindtest"} killers={killers} soundEnabled={soundEnabled} onSessionStart={startBlindTestSession} onSessionStop={stopBlindTestSession} />
       {publicPlayer && <PlayerStatisticsDialog key={publicPlayer.user_id} player={publicPlayer} onClose={() => setPublicPlayer(null)} onInspect={setPublicPlayer} />}
-      {activeView === "blindtest" ? null : activeView === "administration" && isAdmin ? <AdministrationView onInspect={onInspect} canManageAccounts={canManageAccounts} /> : activeView === "maps" ? <MapsView /> : activeView === "constants" ? <ConstantsView scrollTop={catalogScrollPositionsRef.current.constants} onScroll={(scrollTop) => rememberCatalogScroll("constants", scrollTop)} /> : activeView === "tiers" ? <TierListView killers={effectiveKillers} survivors={survivors} perkTierList={perkTierList} descriptionOverrides={descriptionOverrides} placements={tierOverrides} readOnly={readOnly} onMove={moveTier} onReset={resetTiers} /> : activeView === "leaderboard" ? <LeaderboardView onInspect={setPublicPlayer} descriptionOverrides={descriptionOverrides} perkNames={perkNames} /> : activeView === "statistics" ? <StatisticsView serverUrl={currentAssistantServerUrl()} nextSyncAt={nextStatisticsSyncAt} canEdit={isAdmin} readOnly={readOnly} nickname={nickname} onInspectPlayer={setPublicPlayer} /> : <main className={`analyzer-workspace view-${activeView}`} ref={workspaceRef} style={workspaceStyle}>
+      {activeView === "blindtest" ? null : activeView === "administration" && isAdmin ? <AdministrationView onInspect={onInspect} canManageAccounts={canManageAccounts} /> : activeView === "maps" ? <MapsView /> : activeView === "constants" ? <ConstantsView scrollTop={catalogScrollPositionsRef.current.constants} onScroll={(scrollTop) => rememberCatalogScroll("constants", scrollTop)} /> : activeView === "tiers" ? <TierListView killers={effectiveKillers} survivors={survivors} perkTierList={perkTierList} descriptionOverrides={descriptionOverrides} placements={tierOverrides} readOnly={readOnly} onMove={moveTier} onReset={resetTiers} /> : activeView === "leaderboard" ? <LeaderboardView onInspect={setPublicPlayer} /> : activeView === "statistics" ? <StatisticsView serverUrl={currentAssistantServerUrl()} nextSyncAt={nextStatisticsSyncAt} canEdit={isAdmin} readOnly={readOnly} nickname={nickname} onInspectPlayer={setPublicPlayer} /> : <main className={`analyzer-workspace view-${activeView}`} ref={workspaceRef} style={workspaceStyle}>
         <aside className={`analyzer-sidebar left-sidebar${activeView === "perks" ? " perks-sidebar" : ""}`}>
           <section className={`analyzer-panel selected-loadout-panel${activeView === "perks" ? " perks-loadout-panel" : ""}`} aria-label="Personnage et perks sélectionnés">
             <SelectedKillerCard killer={selectedKiller} side={side} readOnly={readOnly} onChange={() => showView("killers")} onRemove={removeKiller} terrorPlayback={terrorRadiusPlayback} onTerrorRadiusToggle={() => selectedKiller && void toggleTerrorRadius(selectedKiller)} onTerrorRadiusSeek={seekTerrorRadius} onTerrorRadiusVolumeChange={setTerrorRadiusVolume} onShowInfo={setKillerInfo} />
@@ -1051,6 +1054,7 @@ export default function App({ isAdmin = !isHostedApp, canManageAccounts = !isHos
         </aside>
       </main>}
     </div>
+    </PerkTextsProvider>
   );
 }
 

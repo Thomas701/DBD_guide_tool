@@ -3,14 +3,15 @@ lock table public.player_matches in share mode;
 create temporary table performance_mmr_integrity on commit drop as
   select count(*) as matches,md5(coalesce(string_agg(user_id::text || match_id || entry::text || deleted::text,'' order by user_id,match_id),'')) as digest from public.player_matches;
 
--- Private, durable recovery point (see supabase/rollback-performance-mmr-v3.sql). Raw matches are never modified.
+-- Private, durable recovery point (see supabase/rollback-performance-mmr-v*.sql). Raw matches are never modified.
 create table if not exists public.mmr_migration_backups(version text primary key, created_at timestamptz not null default now(), snapshot jsonb not null);
 alter table public.mmr_migration_backups enable row level security;
 revoke all on public.mmr_migration_backups from public, anon, authenticated;
 insert into public.mmr_migration_backups(version,snapshot) values ('@VERSION@',jsonb_build_object(
   'matches',(select coalesce(jsonb_agg(to_jsonb(m)),'[]') from public.player_matches m),
   'adjustments',(select coalesce(jsonb_agg(jsonb_build_object('user_id',s.user_id,'mmr_adjustments',s.mmr_adjustments)),'[]') from public.player_statistics s),
-  'functions',(select jsonb_agg(pg_get_functiondef(p.oid)) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname in ('player_leaderboard','survivor_mmr_performance','survivor_mmr_history','survivor_mmr_emblem','survivor_mmr_escape'))));
+  'functions',(select jsonb_agg(pg_get_functiondef(p.oid)) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname in ('player_leaderboard','survivor_mmr_performance','survivor_mmr_history','survivor_mmr_emblem','survivor_mmr_escape',
+    'mmr_emblem_level','mmr_performance','killer_mmr_performance','killer_mmr_history'))));
 
 -- Emblem quality 0 (None) … 4 (Iridescent) from the archived icons or labels; null when absent or contradictory.
 create or replace function public.mmr_emblem_level(entry jsonb, camp text, emblem text) returns integer
@@ -102,6 +103,8 @@ declare
   config constant jsonb := '@SURVIVOR_CONFIG@'::jsonb;
   peer_count integer; known_count integer; escaped_count double precision; expected_peers integer;
   levels jsonb := '{}'; emblem_name text; action_count integer; canceled boolean; anomalies jsonb := '[]'; vals jsonb;
+  -- Same rule as survivorDisconnected(): leaving is rated as a death whose missing emblems count as "None".
+  disconnected boolean := coalesce(entry->>'resultLabel' ~* 'disconnect|déconnect',false);
 begin
   expected_peers := case when entry->>'queueLabel'='2v8' then 7 else 3 end;
   select count(*),count(public.survivor_mmr_escape(p->>'resultLabel')),coalesce(sum(public.survivor_mmr_escape(p->>'resultLabel')),0)
@@ -110,8 +113,9 @@ begin
   vals := jsonb_build_object('escape',public.survivor_mmr_escape(entry->>'resultLabel'),
     'team',case when peer_count=expected_peers and known_count=expected_peers then escaped_count/expected_peers end);
   if vals->>'team' is null then anomalies := anomalies || '"Résultats collectifs incomplets ou composition inattendue"'::jsonb; end if;
+  if disconnected then anomalies := anomalies || '"Déconnexion : comptée comme une mort, emblèmes manquants notés « Aucun »"'::jsonb; end if;
   for emblem_name in select e.key from jsonb_each(config->'emblems') e loop
-    levels := levels || jsonb_build_object(emblem_name,public.mmr_emblem_level(entry,'Survivor',emblem_name));
+    levels := levels || jsonb_build_object(emblem_name,coalesce(public.mmr_emblem_level(entry,'Survivor',emblem_name),case when disconnected then 0 end));
   end loop;
   action_count := (case when levels->>'Lightbringer' is not null then 1 else 0 end)+(case when levels->>'Benevolent' is not null then 1 else 0 end)+(case when levels->>'Evader' is not null then 1 else 0 end);
   canceled := coalesce(entry->>'resultLabel' ~* 'cancelled|canceled|annul',false);

@@ -4,7 +4,11 @@ do $$ declare m jsonb; p jsonb; k jsonb; begin
   p:=public.survivor_mmr_performance(m,600,0);
   assert (p->>'delta')::int=10;
   assert (p->'performance'->>'finalScore')::float8=80;
-  assert p->'performance'->>'version'='survivor-performance-v3';
+  assert p->'performance'->>'version'='survivor-performance-v4';
+  -- A disconnection is a death whose missing emblems count as "None" (v3 froze the rating).
+  assert (public.survivor_mmr_performance(jsonb_set(jsonb_set(m,'{resultLabel}','"Disconnected"'),'{emblemIconLabels}','[]'),600,0)->>'delta')::int=-11,'Disconnection must cost MMR';
+  assert public.survivor_mmr_performance(jsonb_set(jsonb_set(m,'{resultLabel}','"Disconnected"'),'{emblemIconLabels}','[]'),600,0)->'performance'->'emblems'->'Unbroken'->>'level'='0';
+  assert (public.survivor_mmr_performance(jsonb_set(m,'{resultLabel}','"Disconnected"'),600,0)->>'delta')::int=(public.survivor_mmr_performance(m,600,0)->>'delta')::int,'Recorded emblems are kept';
   assert public.survivor_mmr_performance(m,600,-7)->>'delta'=p->>'delta','Loss streak must not change the evaluation';
   assert public.survivor_mmr_performance(jsonb_set(m,'{score}','0'),600,0)->>'delta'=p->>'delta','Bloodpoints must not change the evaluation';
   assert (public.survivor_mmr_performance(m,1400,0)->'performance'->>'expected')::float8>0.82,'Personal threshold must increase';

@@ -9,12 +9,14 @@ export type PerformanceCriterion = "emblems" | "escape" | "team";
 export type SurvivorEmblem = "Lightbringer" | "Benevolent" | "Evader" | "Unbroken";
 
 /**
- * survivor-performance-v3: emblem signal aligned on the game's MMRScore steps (65 %), individual escape (20 %)
+ * survivor-performance-v4: emblem signal aligned on the game's MMRScore steps (65 %), individual escape (20 %)
  * and teammates' escapes (15 %). Bloodpoints are no longer used: nothing links them to the rating.
+ * v4: a survivor who disconnects is rated as a death whose missing emblems count as "None", so leaving a lost
+ * match can never cost less MMR than dying in it (v3 froze the rating for lack of emblems).
  */
 export const SURVIVOR_MMR_CONFIG = {
   side: "survivor",
-  version: "survivor-performance-v3",
+  version: "survivor-performance-v4",
   initialRating: 600,
   referenceRating: 600,
   performanceScale: 1200,
@@ -48,6 +50,11 @@ export function survivorEscape(label: string | null | undefined): number | null 
   return null;
 }
 
+/** The player left the match (Behaviour shows no emblem for them): rated as a death with every emblem at "None". */
+export function survivorDisconnected(label: string | null | undefined): boolean {
+  return /disconnect|déconnect/i.test(label ?? "");
+}
+
 /** Survivor emblem quality: 0 (None) to 4 (Iridescent), or null. */
 export function survivorEmblem(match: Pick<MatchHistoryEntry, "emblemIconUrls" | "emblemIconLabels">, name: SurvivorEmblem): number | null {
   return emblemLevel(match, "Survivor", name);
@@ -63,7 +70,9 @@ export function calculateSurvivorMmr(match: MatchHistoryEntry, rating: number, s
   const team = peers.length === expectedPeers && outcomes.every(o => o !== null)
     ? outcomes.reduce<number>((total, outcome) => total + outcome!, 0) / expectedPeers : null;
   if (team === null) anomalies.push("Résultats collectifs incomplets ou composition inattendue");
-  const levels = Object.fromEntries((Object.keys(config.emblems) as SurvivorEmblem[]).map(name => [name, survivorEmblem(match, name)])) as Record<SurvivorEmblem, number | null>;
+  const disconnected = survivorDisconnected(match.resultLabel);
+  if (disconnected) anomalies.push("Déconnexion : comptée comme une mort, emblèmes manquants notés « Aucun »");
+  const levels = Object.fromEntries((Object.keys(config.emblems) as SurvivorEmblem[]).map(name => [name, survivorEmblem(match, name) ?? (disconnected ? 0 : null)])) as Record<SurvivorEmblem, number | null>;
   const actionCount = ACTION_EMBLEMS.filter(name => levels[name] !== null).length;
   const canceled = /cancelled|canceled|annul/i.test(match.resultLabel ?? "");
   const { delta, performance } = evaluatePerformance({

@@ -99,6 +99,25 @@ test("données partielles : redistribution avec réduction de confiance, équipe
   assert.equal(calculateSurvivorMmr(oneEmblem, 600).delta, 0);
 });
 
+test("une déconnexion compte comme une mort aux emblèmes « Aucun » : quitter ne coûte jamais moins que mourir", () => {
+  const left = { ...performanceMatch("dc", 0, false), resultLabel: "Disconnected", score: 0, emblemIconUrls: [] };
+  const result = calculateSurvivorMmr(left, 600);
+  assert.equal(result.performance.reliability, "complete");
+  assert.equal(result.performance.values.escape, 0);
+  assert.deepEqual(Object.values(result.performance.emblems).map(emblem => emblem.level), [0, 0, 0, 0]);
+  assert.equal(result.delta, -11);
+  assert.equal(result.delta, calculateSurvivorMmr(performanceMatch("dead", 0, false), 600).delta);
+  for (const level of [1, 2, 3, 4]) assert.ok(result.delta <= calculateSurvivorMmr(performanceMatch("dead", level, false), 600).delta);
+  assert.equal(calculateSurvivorMmr({ ...left, participants: [] }, 600).performance.reliability, "degraded");
+  assert.ok(calculateSurvivorMmr({ ...left, participants: [] }, 600).delta < 0);
+  // Emblems that Behaviour did record are kept.
+  assert.equal(calculateSurvivorMmr({ ...performanceMatch("dc-emblems", 2, false), resultLabel: "Disconnected" }, 600).delta,
+    calculateSurvivorMmr(performanceMatch("dead-emblems", 2, false), 600).delta);
+  // Before v4 a disconnection without emblems froze the rating.
+  const history = calculateMmrHistory([left]);
+  assert.equal(history[0]!.after, 589);
+});
+
 test("annulation sans variation, plancher sans MMR négatif, plafond respecté", () => {
   assert.equal(calculateSurvivorMmr({ ...performanceMatch(), resultLabel: "Cancelled" }, 600).delta, 0);
   assert.equal(calculateSurvivorMmr({ ...performanceMatch("loss", 0, false, false), score: 0 }, 2).delta, -2);

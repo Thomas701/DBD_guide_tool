@@ -2780,6 +2780,8 @@ button:disabled {
 .statistics-loadout-group-card[data-kind="offrande"] .statistics-loadout-icon img, .statistics-loadout-group-card[data-kind="objet"] .statistics-loadout-icon img, .statistics-loadout-group-card[data-kind="accessoires"] .statistics-loadout-icon img { width: 76%; height: 76%; border: 0; object-fit: contain; }
 .statistics-loadout-icon::after { position: absolute; z-index: 20; bottom: calc(100% + 7px); left: 50%; width: max-content; max-width: 220px; padding: 5px 7px; border: 1px solid #4a5359; border-radius: 4px; color: #f2f3f3; background: #090d10; box-shadow: 0 5px 18px #000a; content: attr(data-label); font-size: .68rem; font-weight: 700; line-height: 1.2; opacity: 0; pointer-events: none; transform: translate(-50%, 3px); transition: none; white-space: normal; }
 .statistics-loadout-icon:hover, .statistics-loadout-icon:focus-visible { z-index: 21; }
+button.statistics-loadout-icon { padding: 0; border: 0; border-radius: 4px; cursor: pointer; }
+button.statistics-loadout-icon:is(:hover, :focus-visible) img { filter: brightness(1.25) drop-shadow(0 0 4px var(--perk-purple)); }
 .statistics-loadout-icon:hover::after, .statistics-loadout-icon:focus-visible::after { opacity: 1; transform: translate(-50%, 0); }
 .statistics-loadout-icon span, .statistics-map-thumb span, .statistics-participant-portrait span, .statistics-match-portrait span { color: #6d767a; font-weight: 800; }
 .statistics-match-participants { display: flex; gap: 6px; align-items: center; justify-content: safe center; min-width: 0; overflow-x: auto; overflow-y: hidden; padding: 2px 0 4px; }

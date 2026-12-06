@@ -1,14 +1,20 @@
 import { useMemo } from "react";
 import { killers, survivors, perks } from "../../app/catalog.js";
 import { killerPortraitUrl, perkIconUrl } from "../../app/assets.js";
+import behaviourPerkIcons from "../../data/behaviour-perk-icons.json";
 import { groupMatches, observedKillRate, type AnalysisAsset, type AnalysisRow, type AnalyzedMatch } from "../../services/statistics-analysis.js";
 
-const normalize = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "").replace(/theater/g, "theatre").replace(/raccoon/g, "racoon");
+const normalize = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "").replace(/theater/g, "theatre").replace(/raccoon/g, "racoon").replace(/chilli/g, "chili");
 const perkNames = new Map(perks.flatMap(perk => [perk.name.en, perk.name.fr, perk.icon?.split("/").at(-1)?.replace(/\.[^.]+$/, "")].filter((name): name is string => Boolean(name)).map(name => [normalize(name), perk] as const)));
 const characterNames = new Map([...killers, ...survivors].flatMap(character => [character.name.en, character.name.fr].filter((name): name is string => Boolean(name)).map(name => [normalize(name), character] as const)));
 const localImages = import.meta.glob("../../../DBDImages-main/DBDImages-main/images/{maps,items,offerings}/**/*.png", { eager: true, query: "?url", import: "default" }) as Record<string, string>;
 const imagesByName = new Map(Object.entries(localImages).map(([path, url]) => [normalize(path.split("/").at(-1)!.replace(/\.[^.]+$/, "")), url]));
-export const perkFor = (label: string, url: string | null) => perkNames.get(normalize(label)) ?? perkNames.get(normalize(url?.split("/").at(-1)?.replace(/\.[^.]+$/, "") ?? ""));
+// English names Behaviour gives to its perk icons (S43P01 = Finesse…), for older matches saved without labels.
+const behaviourPerkNames: Readonly<Record<string, string>> = behaviourPerkIcons;
+export const perkFor = (label: string, url: string | null) => {
+  const icon = url?.split("/").at(-1)?.replace(/\.[^.]+$/, "") ?? "";
+  return perkNames.get(normalize(label)) ?? perkNames.get(normalize(icon)) ?? perkNames.get(normalize(behaviourPerkNames[icon] ?? ""));
+};
 
 export function statisticsCharacterPortrait(label: string, url: string | null): string | null {
   const character = characterNames.get(normalize(label));
