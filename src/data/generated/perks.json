@@ -75,7 +75,7 @@
       "file": "source.txt",
       "line": 8
     },
-    "nativeDescriptionHtml": "<p><span>Lorsque vous transportez un survivant:</span><br></p><ul><li>Votre <span class=\"description-term\">vitesse de transport</span>&nbsp;augmente de <span class=\"description-value\">6 / 12 / 18 %</span>.</li><li>Votre <span class=\"description-term\">rayon de terreur</span>&nbsp;augmente de <span class=\"description-value\">+12 mètres</span>.</li></ul>"
+    "nativeDescriptionHtml": "<p><span>Lorsque vous transportez un survivant :</span><br></p><ul><li>Vous gagnez <span class=\"description-value\">14 / 16 / 18 %</span> de <span class=\"description-term\">rapidité</span>.</li><li>Votre <span class=\"description-term\">rayon de terreur</span>&nbsp;augmente de <span class=\"description-value\">+12 mètres</span>.</li></ul>"
   },
   {
     "id": "brutal-strength",
@@ -801,7 +801,7 @@
       "file": "source.txt",
       "line": 23
     },
-    "nativeDescriptionHtml": "<p><span style=\"color: rgb(243, 240, 235);\">Pour chaque survivant blessé, en état critique ou accroché, tous les autres survivants subissent les effets suivants:</span><br></p><ul><li>pénalité cumulable de <span style=\"color: rgb(240, 202, 127);\"><span class=\"description-value\">/1.5/2 %</span></span> aux vitesses d'action de <span style=\"color: rgb(121, 199, 255);\">Réparation</span>, de <span style=\"color: rgb(121, 199, 255);\">Sabotage</span>, et de <span style=\"color: rgb(121, 199, 255);\">Purification</span>, jusqu'à un maximum de <span class=\"description-value\">4/6/8%</span>Si les quatre Survivants sont <span class=\"description-term\">blessé</span><span style=\"color: rgb(241, 108, 101);\"><strong>s</strong></span>, <span style=\"color: rgb(241, 108, 101);\"><strong>en état critique </strong></span>ou <span style=\"color: rgb(241, 108, 101);\"><strong>accrochées</strong></span>:</li></ul><ul><li>Augmente la pénalité des effets précédents de <span class=\"description-value\">+12 %</span> supplémentaires pour un total de <span class=\"description-value\">16 / 18 / 20 %</span>.</li></ul>"
+    "nativeDescriptionHtml": "<p><span>Pour chaque survivant blessé, en état critique ou accroché, tous les survivants subissent les effets suivants :</span><br></p><ul><li>Pénalité cumulable de <span class=\"description-value\">1 / 1,5 / 2 %</span> aux vitesses d'action de <span style=\"color: rgb(121, 199, 255);\">Réparation</span>, de <span style=\"color: rgb(121, 199, 255);\">Sabotage</span> et de <span style=\"color: rgb(121, 199, 255);\">Purification</span>, jusqu'à un maximum de <span class=\"description-value\">4 / 6 / 8 %</span>.</li></ul><p>Si les quatre survivants sont <span class=\"description-term\">blessés</span>, <span style=\"color: rgb(241, 108, 101);\"><strong>en état critique</strong></span> ou <span style=\"color: rgb(241, 108, 101);\"><strong>accrochés</strong></span> :</p><ul><li>Augmente la pénalité des effets précédents de <span class=\"description-value\">+12 %</span> supplémentaires pour un total de <span class=\"description-value\">16 / 18 / 20 %</span>.</li></ul>"
   },
   {
     "id": "a-nurses-calling",
@@ -1345,7 +1345,7 @@
       "file": "source.txt",
       "line": 33
     },
-    "nativeDescriptionHtml": "<p><span>Lorsqu'un survivant se trouve dans votre rayon de terreur:</span><br></p><ul><li>Ils est <span style=\"color: rgb(241, 108, 101);\"><strong>épuisé&nbsp;</strong></span>pendant <span class=\"description-value\">15 secondes</span>.</li><li>Vous voyez l'<span class=\"description-term\">aura</span>&nbsp;du survivant épuisé le plus proche de votre position pendant <span class=\"description-value\">2 / 3 / 4 secondes</span>.<br></li></ul><p><span><strong><span style=\"color: rgb(241, 108, 101);\">&nbsp;T</span></strong></span><span class=\"description-term\">emps de recharge</span><span> de </span><span class=\"description-value\">25 secondes</span><span>.</span></p>"
+    "nativeDescriptionHtml": "<p><span>Dès qu'un survivant utilise un objet dans un rayon de </span><span class=\"description-value\">32 mètres</span><span> autour de vous :</span><br></p><ul><li>Il est <span style=\"color: rgb(241, 108, 101);\"><strong>épuisé</strong></span> pendant <span class=\"description-value\">15 secondes</span>.</li></ul><p>Dès qu'un survivant situé dans un rayon de <span class=\"description-value\">32 mètres</span> devient épuisé :</p><ul><li>Vous voyez l'<span class=\"description-term\">aura</span>&nbsp;du survivant épuisé le plus proche de votre position pendant <span class=\"description-value\">2 / 3 / 4 secondes</span>.</li></ul><p><span class=\"description-term\">Temps de recharge</span><span> de </span><span class=\"description-value\">25 secondes</span><span>.</span></p>"
   },
   {
     "id": "monitor-and-abuse",
@@ -3116,7 +3116,7 @@
       "file": "source.txt",
       "line": 65
     },
-    "nativeDescriptionHtml": "<p><span>Dès que l'</span><span style=\"color: rgb(241, 108, 101);\"><strong>obsession</strong></span><span> est blessée, pendant </span><span class=\"description-value\">40sec</span><span> :</span><br></p><ul><li><span>Votre&nbsp;</span><span class=\"description-term\">rayon de terreur</span><span>&nbsp;est fixé à </span><span class=\"description-value\">40 mètres</span><span>.</span></li><li><span>Votre <span style=\"color: rgb(241, 108, 101);\"><strong>rayon de terreur</strong></span> émane à présent de l'<span style=\"color: rgb(241, 108, 101);\"><strong>obsession</strong></span>.</span></li><li>Vous devenez <span class=\"description-term\">indétectable</span>.</li></ul>"
+    "nativeDescriptionHtml": "<p><span>Dès que l'</span><span style=\"color: rgb(241, 108, 101);\"><strong>obsession</strong></span><span> est blessée, pendant </span><span class=\"description-value\">35 / 40 / 45 secondes</span><span> :</span><br></p><ul><li><span>Votre&nbsp;</span><span class=\"description-term\">rayon de terreur</span><span>&nbsp;est fixé à </span><span class=\"description-value\">40 mètres</span><span>.</span></li><li><span>Votre <span style=\"color: rgb(241, 108, 101);\"><strong>rayon de terreur</strong></span> émane à présent de l'<span style=\"color: rgb(241, 108, 101);\"><strong>obsession</strong></span>.</span></li><li>Vous devenez <span class=\"description-term\">indétectable</span>.</li></ul>"
   },
   {
     "id": "im-all-ears",
@@ -4147,7 +4147,7 @@
       "file": "source.txt",
       "line": 85
     },
-    "nativeDescriptionHtml": "<p><span>Allume un totem \"immortel\" en début de partie qui provoque l'effet suivant (tant qu'il n'est pas détruit) :</span><br></p><ul><li><p>Si un survivant détruit un autre totem maudit avant <span style=\"color: rgb(241, 108, 101);\"><strong>Immortel</strong></span>, ce maléfice est déplacé sur le totem d’<span style=\"color: rgb(241, 108, 101);\"><strong>Immortel</strong></span> et continue de fonctionner.</p></li><li><span style=\"color: rgb(241, 108, 101);\"><strong>Immortel </strong></span>est alors détruit à sa place.</li><li>Tant qu’<span style=\"color: rgb(241, 108, 101);\"><strong>Immortel</strong></span> est actif, l’aura des survivants proches d’un totem terne est révélée.</li></ul>"
+    "nativeDescriptionHtml": "<p><span>Allume un totem \"immortel\" en début de partie qui provoque l'effet suivant (tant qu'il n'est pas détruit) :</span><br></p><ul><li>Si un survivant purifie ou bénit un autre totem maudit avant <span style=\"color: rgb(241, 108, 101);\"><strong>Immortel</strong></span>, ce maléfice est déplacé sur le totem d'<span style=\"color: rgb(241, 108, 101);\"><strong>Immortel</strong></span> et continue de fonctionner, en conservant ses éventuels jetons.</li><li><span style=\"color: rgb(241, 108, 101);\"><strong>Immortel</strong></span> est alors détruit à sa place.</li><li>Tant qu'<span style=\"color: rgb(241, 108, 101);\"><strong>Immortel</strong></span> est actif, l'aura des survivants situés à moins de <span class=\"description-value\">2 / 3 / 4 mètres</span> d'un totem terne vous est révélée.</li></ul>"
   },
   {
     "id": "hex-blood-favor",
@@ -5774,7 +5774,7 @@
       "file": "source.txt",
       "line": 119
     },
-    "nativeDescriptionHtml": "<p><span>La première fois que vous accrochez chaque survivant, vous gagnez&nbsp;</span><span class=\"description-value\">+1 Jeton</span><span>, jusqu'à un maximum de </span><span class=\"description-value\">4 Jetons</span><span>:</span><br></p><ul><li><span>Pour chaque jeton, vous gagnez <span class=\"description-value\">4%</span> de rapidité pendant que vous transportez un survivant.</span></li><li>Lorsque vous avez&nbsp;<span class=\"description-value\">4 Jetons</span>&nbsp;, tous les survivants hurlent et sont <span style=\"color: rgb(241, 108, 101);\"><strong>à découvert</strong></span> pendant <span class=\"description-value\">90 secondes</span></li></ul>"
+    "nativeDescriptionHtml": "<p><span>La première fois que vous accrochez chaque survivant, vous gagnez&nbsp;</span><span class=\"description-value\">+1 Jeton</span><span>, jusqu'à un maximum de </span><span class=\"description-value\">4 Jetons</span><span>. Pour chaque jeton :</span><br></p><ul><li>Vous gagnez <span class=\"description-value\">4 %</span> de rapidité pendant que vous transportez un survivant.</li><li>Vous accrochez les survivants <span class=\"description-value\">4 %</span> plus vite.</li></ul><p>Lorsque vous avez&nbsp;<span class=\"description-value\">4 Jetons</span>, tous les survivants hurlent et sont <span style=\"color: rgb(241, 108, 101);\"><strong>à découvert</strong></span> pendant <span class=\"description-value\">60 / 65 / 70 secondes</span>.</p>"
   },
   {
     "id": "wandering-eye",
@@ -6163,7 +6163,7 @@
       "file": "source.txt",
       "line": 125
     },
-    "nativeDescriptionHtml": "<p><span>À chaque fois qu'un survivant est blessé, vous gagnez&nbsp;</span><span class=\"description-value\">+1 Jeton</span><span>, jusqu'à un maximum de </span><span class=\"description-value\">6 / 7 / 8 Jetons</span><span>:</span><br></p><ul><li>Augmente la <span class=\"description-term\">vitesse d'action</span> pour lâcher, accrocher et ramasser un survivant de <span class=\"description-value\">+4 %</span> par jeton, cumulable, jusqu'à un maximum de <span class=\"description-value\">24 / 28 / 32 %</span>.</li></ul>"
+    "nativeDescriptionHtml": "<p><span>À chaque fois qu'un survivant est blessé, vous gagnez&nbsp;</span><span class=\"description-value\">+1 Jeton</span><span>, jusqu'à un maximum de </span><span class=\"description-value\">6 / 7 / 8 Jetons</span><span> :</span><br></p><ul><li>Augmente la <span class=\"description-term\">vitesse d'action</span> pour accrocher et ramasser un survivant de <span class=\"description-value\">+4 %</span> par jeton, cumulable, jusqu'à un maximum de <span class=\"description-value\">24 / 28 / 32 %</span>.</li></ul>"
   },
   {
     "id": "none-are-free",
@@ -6945,7 +6945,7 @@
       "file": "source.txt",
       "line": 141
     },
-    "nativeDescriptionHtml": "<ul><li>Vous franchissez <span style=\"color: rgb(241, 108, 101);\"><strong>les points de saut</strong></span> <span class=\"description-value\">25%</span> plus vite.</li><li>La récupération de votre attaque de base est <span class=\"description-value\">25%</span> plus rapide&nbsp;</li><li>Si vous vous faites <span style=\"color: rgb(241, 108, 101);\"><strong>aveugler </strong></span>ou <span style=\"color: rgb(241, 108, 101);\"><strong>étourdir</strong></span> par une <span style=\"color: rgb(241, 108, 101);\"><strong>palette</strong></span>, le temps nécessaire pour reprendre vos esprits est augmenté de <span class=\"description-value\">25%</span></li></ul>"
+    "nativeDescriptionHtml": "<ul><li>Vous franchissez <span style=\"color: rgb(241, 108, 101);\"><strong>les points de saut</strong></span> <span class=\"description-value\">15 %</span> plus vite.</li><li>La récupération de votre attaque de base réussie est <span class=\"description-value\">13 / 14 / 15 %</span> plus courte.</li><li>Si vous vous faites <span style=\"color: rgb(241, 108, 101);\"><strong>aveugler</strong></span> ou <span style=\"color: rgb(241, 108, 101);\"><strong>étourdir</strong></span> par une <span style=\"color: rgb(241, 108, 101);\"><strong>palette</strong></span>, la durée de l'effet est augmentée de <span class=\"description-value\">15 %</span>.</li></ul>"
   },
   {
     "id": "unbound",
@@ -7035,7 +7035,7 @@
       "file": "source.txt",
       "line": 144
     },
-    "nativeDescriptionHtml": "<p><span>Lorsqu'un survivant est </span><span class=\"description-term\">blessé</span><span>&nbsp;, pendant les&nbsp;</span><span class=\"description-value\">24 / 27 / 30 secondes&nbsp;</span><span>qui suivent :</span><br></p><ul><li>Dès que vous franchissez un point de saut, vous gagnez&nbsp;<span class=\"description-value\">+5 %</span> de <span style=\"color: rgb(241, 108, 101);\"><strong>vitesse&nbsp;</strong></span>pendant <span class=\"description-value\">25 secondes</span>.</li></ul><p><span>Cet effet ne peut pas se cumuler avec lui-même.</span></p>"
+    "nativeDescriptionHtml": "<p><span>Lorsqu'un survivant en bonne santé est </span><span class=\"description-term\">blessé</span><span>, pendant les&nbsp;</span><span class=\"description-value\">26 / 28 / 30 secondes</span><span> qui suivent :</span><br></p><ul><li>Dès que vous franchissez un point de saut, vous gagnez&nbsp;<span class=\"description-value\">+5 %</span> de <span style=\"color: rgb(241, 108, 101);\"><strong>rapidité</strong></span> pendant <span class=\"description-value\">25 secondes</span>.</li></ul><p><span>Cet effet ne peut pas se cumuler avec lui-même.</span></p>"
   },
   {
     "id": "unforeseen",
@@ -9374,7 +9374,7 @@
       "file": "source.txt",
       "line": 186
     },
-    "nativeDescriptionHtml": "<p>Dès que vous endommagez un <span style=\"color: rgb(241, 108, 101);\"><strong>générateur</strong></span>, lorsque vous mettez un survivant à terre, tous les <span style=\"color: rgb(241, 108, 101);\"><strong>générateurs </strong></span>endommagés :</p><p><ul><li>explosent et perdent <span class=\"description-value\">10%</span> de leur progression</li><li>les survivants en train de les réparer hurlent et leur <span style=\"color: rgb(241, 108, 101);\"><strong>aura </strong></span>sont révélée pendant <span class=\"description-value\">10 secondes</span></li></ul></p><p><span style=\"color: rgb(241, 108, 101);\"><strong>Temps de recharge</strong></span> : <span class=\"description-value\">30 secondes</span></p>"
+    "nativeDescriptionHtml": "<p>Dès que vous endommagez un <span style=\"color: rgb(241, 108, 101);\"><strong>générateur</strong></span>, lorsque vous mettez un survivant à terre, tous les <span style=\"color: rgb(241, 108, 101);\"><strong>générateurs</strong></span> endommagés de cette manière :</p><ul><li>explosent et perdent <span class=\"description-value\">10 %</span> de leur progression ;</li><li>les survivants en train de les réparer hurlent et leur <span style=\"color: rgb(241, 108, 101);\"><strong>aura</strong></span> vous est révélée pendant <span class=\"description-value\">8 / 10 / 12 secondes</span>.</li></ul><p><span style=\"color: rgb(241, 108, 101);\"><strong>Temps de recharge</strong></span> : <span class=\"description-value\">30 secondes</span></p>"
   },
   {
     "id": "starstruck",
@@ -10070,7 +10070,7 @@
       "file": "source.txt",
       "line": 201
     },
-    "nativeDescriptionHtml": "<p>Dès qu'un survivant finit de soigner un autre survivant, il hurle. Puis, tant qu'il ne subit pas de blessure, tant qu'il est dans un rayon de <span class=\"description-value\">4 mètres</span> de ce survivant :</p><p><ul><li>Il subit <span style=\"color: rgb(241, 108, 101);\"><strong>Inconscient</strong></span></li><li>Il voit l'<span style=\"color: rgb(241, 108, 101);\"><strong>aura</strong></span> de ce survivant.</li></ul></p>"
+    "nativeDescriptionHtml": "<p>Dès qu'un survivant finit de soigner un autre survivant, le soigneur hurle. Puis, jusqu'à ce qu'il subisse des dégâts, tant qu'il se trouve à au moins <span class=\"description-value\">12 / 8 / 4 mètres</span> du survivant soigné :</p><ul><li>Il subit <span style=\"color: rgb(241, 108, 101);\"><strong>Inconscient</strong></span>.</li><li>Il voit l'<span style=\"color: rgb(241, 108, 101);\"><strong>aura</strong></span> du survivant soigné.</li></ul><p>Cet effet ne peut s'appliquer qu'à un seul survivant à la fois.</p>"
   },
   {
     "id": "surge",
@@ -11119,7 +11119,7 @@
       "file": "source.txt",
       "line": 222
     },
-    "nativeDescriptionHtml": "<p><span>Au début de la partie, les </span><span class=\"description-value\">4</span><span> </span><span class=\"description-term\">crochets</span><span> situés à l'intérieur de la cave et </span><span class=\"description-value\">4</span><span> </span><span class=\"description-term\">crochets</span><span> supplémentaires aléatoires&nbsp; et les crochets de la cave se transforment en </span><span class=\"description-term\">crochets flagellateurs</span><br></p><ul><li>Vous voyez les <span class=\"description-term\">crochets&nbsp;</span><span style=\"color: rgb(241, 108, 101); font-weight: 800;\">flagellateurs</span>&nbsp;sont mis en évidence en blanc.</li></ul><p><span>Lorsque vous vous trouvez à plus de </span><span class=\"description-value\">24 mètres</span><span> d'un survivant accroché à un </span><span class=\"description-term\">Crochet&nbsp;</span><span style=\"color: rgb(241, 108, 101); font-weight: 800;\">flagellateurs</span><span>&nbsp;:</span><br></p><ul><li>tout générateur qui n'est pas en train d'être réparé régresse à une vitesse de <span class=\"description-value\">200%</span></li></ul>"
+    "nativeDescriptionHtml": "<p><span>Au début de la partie, </span><span class=\"description-value\">4</span><span> </span><span class=\"description-term\">crochets</span><span> aléatoires ainsi que les crochets de la cave se transforment en </span><span class=\"description-term\">crochets flagellateurs</span><span>.</span><br></p><ul><li>Vous voyez les <span class=\"description-term\">crochets</span>&nbsp;<span style=\"color: rgb(241, 108, 101); font-weight: 800;\">flagellateur</span>s mis en évidence en blanc.</li></ul><p><span>Lorsque vous vous trouvez à plus de </span><span class=\"description-value\">24 mètres</span><span> d'un survivant accroché à un </span><span class=\"description-term\">crochet</span>&nbsp;<span style=\"color: rgb(241, 108, 101); font-weight: 800;\">flagellateur</span><span>&nbsp;:</span><br></p><ul><li>Tout générateur qui n'est pas en train d'être réparé régresse à une vitesse de <span class=\"description-value\">200 %</span>.</li><li>Lorsque le survivant n'est plus accroché, cet effet perdure <span class=\"description-value\">20 / 25 / 30 secondes</span>.</li></ul>"
   },
   {
     "id": "spies-from-the-shadows",
@@ -11487,7 +11487,7 @@
       "file": "source.txt",
       "line": 227
     },
-    "nativeDescriptionHtml": "<ul><li>Augmente votre <span class=\"description-term\">rayon de terreur</span> de <span class=\"description-value\">20 / 25 / 30 %</span>.</li><li>Les survivants dans votre<span style=\"color: rgb(241, 108, 101);\"><strong> rayon de terreur </strong></span>réparent <span class=\"description-value\">8%</span> plus lentement</li></ul>"
+    "nativeDescriptionHtml": "<ul><li>Augmente votre <span class=\"description-term\">rayon de terreur</span> de <span class=\"description-value\">30 %</span>.</li><li>Les survivants dans votre <span style=\"color: rgb(241, 108, 101);\"><strong>rayon de terreur</strong></span> réparent <span class=\"description-value\">6 / 7 / 8 %</span> plus lentement.</li></ul>"
   },
   {
     "id": "insidious",
@@ -11736,7 +11736,7 @@
       "file": "source.txt",
       "line": 230
     },
-    "nativeDescriptionHtml": "<p><span>Dès qu'un Survivant se trouve à moins de </span><span class=\"description-value\">24 mètres</span><span> de votre position:</span><br></p><ul><li>Vous permet d'entendre les murmures de l'<span class=\"description-term\">Entité</span><span>, indiquant la présence d'un survivant.</span></li></ul><p>En étant à plus de <span class=\"description-value\">24 mètres</span> d'un survivant:</p><p><ul><li>vous gagnez <span class=\"description-value\">5%</span> de <span style=\"color: rgb(121, 199, 255);\"><strong>rapidité</strong></span></li></ul></p>"
+    "nativeDescriptionHtml": "<p><span>Dès qu'un Survivant se trouve à moins de </span><span class=\"description-value\">28 / 26 / 24 mètres</span><span> de votre position :</span><br></p><ul><li>Vous permet d'entendre les murmures de l'<span class=\"description-term\">Entité</span><span>, indiquant la présence d'un survivant.</span></li></ul><p>En étant à plus de <span class=\"description-value\">28 / 26 / 24 mètres</span> d'un survivant :</p><ul><li>Vous gagnez <span class=\"description-value\">7 %</span> de <span style=\"color: rgb(121, 199, 255);\"><strong>rapidité</strong></span>.</li></ul>"
   },
   {
     "id": "deerstalker",
@@ -11983,14 +11983,14 @@
         "detail": "Scénario à 3 jetons : +5 % chacun, +15 % au maximum ; abandonner l’obsession donne 1 jeton, une attaque en retire 1. Aucun totem n’est requis."
       }
     ],
-    "cooldown": null,
+    "cooldown": 10,
     "effectImportStatus": "parsed",
     "analysisReadiness": "ready",
     "provenance": {
       "file": "source.txt",
       "line": 233
     },
-    "nativeDescriptionHtml": "<ul><li>Dès que vous cessez de pourchasser l'<span style=\"color: rgb(241, 108, 101);\"><strong>obsession</strong></span>, vous gagnez&nbsp;<span class=\"description-value\">+1 jeton</span>, jusqu'à un maximum de <span class=\"description-value\">3 jetons</span>.&nbsp;</li><li>Pour chaque <span style=\"color: rgb(241, 108, 101);\"><strong>jeton</strong></span>, vous gagnez <span class=\"description-value\">5% de rapidité</span></li><li>Dès que vous attaquez, vous perdez <span class=\"description-value\">1 jeton</span></li></ul>"
+    "nativeDescriptionHtml": "<ul><li>Dès que vous cessez de pourchasser l'<span style=\"color: rgb(241, 108, 101);\"><strong>obsession</strong></span>, vous gagnez&nbsp;<span class=\"description-value\">+1 jeton</span>, jusqu'à un maximum de <span class=\"description-value\">3 jetons</span>. Ce gain a un temps de recharge de <span class=\"description-value\">10 secondes</span>.</li><li>Pour chaque <span style=\"color: rgb(241, 108, 101);\"><strong>jeton</strong></span>, vous gagnez <span class=\"description-value\">3 / 4 / 5 %</span> de rapidité.</li><li>Dès que vous attaquez, vous perdez <span class=\"description-value\">1 jeton</span>.</li></ul>"
   },
   {
     "id": "hex-thrill-of-the-hunt",

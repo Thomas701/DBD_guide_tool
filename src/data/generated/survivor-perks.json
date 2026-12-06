@@ -777,7 +777,7 @@
       }
     ],
     "effectImportStatus": "parsed",
-    "nativeDescriptionHtml": "<ul><li>Lorsque vous ou l'<span class=\"description-term\">Obsession</span> êtes <span class=\"description-term\">blessé</span>s, vous voyez vos <span class=\"description-term\">Auras</span> respectives.</li></ul><ul><li>Après avoir soigné l'<span class=\"description-term\">Obsession</span> ou avoir été soigné par l'<span class=\"description-term\">Obsession</span>, vous gagnez tous les deux <span class=\"description-value\">7%</span> de Rapidité, jusqu'à ce que vous soyez à plus de <span class=\"description-value\">16 mètres</span> l'un de l'autre.</li><li>Si vous êtes l'<span class=\"description-term\">Obsession</span>&nbsp;et que vous vous faites accrocher, un autre survivant devient l'obsession.</li><li><span>Réduit les chances de devenir l'</span><span class=\"description-term\">Obsession</span><span> du Tueur de </span><span class=\"description-value\">100 %</span><span>.</span></li></ul>",
+    "nativeDescriptionHtml": "<p>Lorsque vous n'êtes pas l'<span class=\"description-term\">Obsession</span> :</p><ul><li>Lorsque vous ou l'<span class=\"description-term\">Obsession</span> êtes <span class=\"description-term\">blessé</span>s, vous voyez vos <span class=\"description-term\">Auras</span> respectives.</li><li>Après avoir soigné l'<span class=\"description-term\">Obsession</span> ou avoir été soigné par l'<span class=\"description-term\">Obsession</span>, vous gagnez tous les deux <span class=\"description-value\">5 / 6 / 7 %</span> de Rapidité, jusqu'à ce que vous soyez à plus de <span class=\"description-value\">16 mètres</span> l'un de l'autre.</li></ul><ul><li>Si vous êtes l'<span class=\"description-term\">Obsession</span>&nbsp;et que vous vous faites accrocher, un autre survivant devient l'obsession.</li><li><span>Réduit les chances de devenir l'</span><span class=\"description-term\">Obsession</span><span> du Tueur de </span><span class=\"description-value\">100 %</span><span>.</span></li></ul>",
     "analysisReadiness": "ready",
     "cooldown": null
   },
@@ -1889,7 +1889,7 @@
       }
     ],
     "effectImportStatus": "parsed",
-    "nativeDescriptionHtml": "<p>Dès qu'un générateur est complété, lorsque le tueur entre dans un rayon de 20 mètres autour de vous pendant 15 secondes :<br></p><ul><li>Vous voyez l'<span style=\"color: rgb(241, 108, 101);\"><strong>aura</strong> </span>des <span style=\"color: rgb(121, 199, 255);\"><strong>palettes </strong></span>et des <span style=\"color: rgb(121, 199, 255);\"><strong>points de saut</strong></span> dans un rayon de <span class=\"description-value\">32 mètres</span></li><li>Vous voyez l'<span style=\"color: rgb(241, 108, 101);\"><strong>aura</strong></span> des autres survivants</li><li>Vous voyez l'<span style=\"color: rgb(241, 108, 101);\"><strong>aura </strong></span>du tueur</li></ul>",
+    "nativeDescriptionHtml": "<p>Au début de l'épreuve, puis dès qu'un générateur est réparé, vous gagnez <span class=\"description-value\">1 jeton</span>, jusqu'à un maximum de <span class=\"description-value\">5 jetons</span>.</p><p>Lorsque le tueur entre dans un rayon de <span class=\"description-value\">20 mètres</span> autour de vous, vous dépensez <span class=\"description-value\">1 jeton</span>. Puis, pendant les <span class=\"description-value\">13 / 14 / 15 secondes</span> qui suivent :</p><ul><li>Vous voyez l'<span style=\"color: rgb(241, 108, 101);\"><strong>aura</strong></span> des <span style=\"color: rgb(121, 199, 255);\"><strong>palettes</strong></span> et des <span style=\"color: rgb(121, 199, 255);\"><strong>points de saut</strong></span> dans un rayon de <span class=\"description-value\">32 mètres</span></li><li>Vous voyez l'<span style=\"color: rgb(241, 108, 101);\"><strong>aura</strong></span> des autres survivants</li><li>Vous voyez l'<span style=\"color: rgb(241, 108, 101);\"><strong>aura</strong></span> du tueur</li></ul>",
     "analysisReadiness": "ready",
     "cooldown": null
   },
@@ -2214,7 +2214,7 @@
       }
     ],
     "effectImportStatus": "parsed",
-    "nativeDescriptionHtml": "<p>Une fois par game, après avoir effectué un Décrochage sécuritaire sur un autre Survivant, la prochaine fois que vous vous faites accrocher :</p><ul><li>Vos chances de vous décrocher vous-même durant votre premier <span class=\"description-term\">Crochet</span> ont <span class=\"description-value\">100 %</span> de réussite.</li></ul><ul><li>Inflige l'Effet de Statut Brisé pendant <span class=\"description-value\">120 secondes</span> après s'être décroché.</li></ul>",
+    "nativeDescriptionHtml": "<p>Une fois par partie, après avoir décroché un autre Survivant, la prochaine fois que vous vous faites accrocher :</p><ul><li>Vos chances de vous décrocher vous-même durant votre premier <span class=\"description-term\">Crochet</span> ont <span class=\"description-value\">100 %</span> de réussite.</li></ul><ul><li>Inflige l'Effet de Statut Brisé pendant <span class=\"description-value\">160 / 140 / 120 secondes</span> après s'être décroché.</li></ul>",
     "analysisReadiness": "ready",
     "cooldown": null
   },
@@ -2494,7 +2494,7 @@
       }
     ],
     "effectImportStatus": "parsed",
-    "nativeDescriptionHtml": "<p>Pendant que vous êtes en <span style=\"color: rgb(121, 199, 255);\"><strong>bonne santé</strong></span> et que vous courez, utilisez votre capacité active :</p><ul><li>vous gagnez <span class=\"description-value\">25%</span> de rapidité pendant <span class=\"description-value\">2 secondes</span></li><li>vous subissez <span style=\"color: rgb(241, 108, 101);\"><strong>épuisement</strong></span> pendant <span class=\"description-value\">4 secondes</span></li></ul><p>Puis, l'un de ces effets suivants se produit aléatoirement :</p><ul><li>Vous gagnez <span class=\"description-value\">25%</span> de <span style=\"color: rgb(121, 199, 255);\"><strong>rapidité </strong></span>pendant <span class=\"description-value\">2 secondes</span></li><li>Vous vous retrouvez <span style=\"color: rgb(241, 108, 101);\"><strong>à découvert</strong></span> pendant <span class=\"description-value\">12 secondes</span></li><li>Vous gagnez un <span style=\"color: rgb(154, 215, 160);\"><strong>objet aléatoire</strong></span> rare avec des accessoires aléatoires rares</li><li>Vous <span style=\"color: rgb(241, 108, 101);\"><strong>hurlez</strong></span>, mais rien ne se passe</li></ul><p>Le même effet ne peut pas se produire <span class=\"description-value\">2 fois</span> d'affilée</p>",
+    "nativeDescriptionHtml": "<p>Pendant que vous êtes en <span style=\"color: rgb(121, 199, 255);\"><strong>bonne santé</strong></span> et que vous courez, utilisez votre capacité active :</p><ul><li>vous gagnez <span class=\"description-value\">25%</span> de rapidité pendant <span class=\"description-value\">2 secondes</span></li><li>vous subissez <span style=\"color: rgb(241, 108, 101);\"><strong>épuisement</strong></span> pendant <span class=\"description-value\">60 / 50 / 40 secondes</span></li></ul><p>Puis, l'un de ces effets suivants se produit aléatoirement :</p><ul><li>Vous gagnez <span class=\"description-value\">25%</span> de <span style=\"color: rgb(121, 199, 255);\"><strong>rapidité</strong></span> pendant <span class=\"description-value\">2 secondes</span></li><li>Vous vous retrouvez <span style=\"color: rgb(241, 108, 101);\"><strong>à découvert</strong></span> pendant <span class=\"description-value\">12 secondes</span></li><li>Vous gagnez un <span style=\"color: rgb(154, 215, 160);\"><strong>objet aléatoire</strong></span> rare avec des accessoires aléatoires rares</li><li>Vous <span style=\"color: rgb(241, 108, 101);\"><strong>hurlez</strong></span>, mais rien ne se passe</li></ul><p>Le même effet ne peut pas se produire <span class=\"description-value\">2 fois</span> d'affilée</p>",
     "analysisReadiness": "ready",
     "cooldown": null
   },
@@ -4345,7 +4345,7 @@
       }
     ],
     "effectImportStatus": "parsed",
-    "nativeDescriptionHtml": "<p><span>Après que vous vous êtes ou qu'on vous ait libéré d'un </span><span class=\"description-term\">Crochet</span><span>, pendant les prochaines&nbsp;</span><span class=\"description-value\">40 secondes</span><span> :</span></p><ul><li>Le tueur ne peut pas voir votre <span style=\"color: rgb(241, 108, 101);\"><strong>aura</strong></span></li><li>Supprime les <span style=\"color: rgb(241, 108, 101);\"><strong>Gémissements de Douleur</strong></span> en étant <span class=\"description-term\">blessé</span>.</li><li>Vous gagnez l'Effet <span style=\"color: rgb(121, 199, 255);\"><strong>Endurance</strong></span>.</li></ul>",
+    "nativeDescriptionHtml": "<p><span>Tant que les </span><span class=\"description-term\">Générateurs</span><span> ne sont pas tous réparés, après que vous vous êtes décroché ou qu'on vous a décroché d'un </span><span class=\"description-term\">Crochet</span><span>, pendant les&nbsp;</span><span class=\"description-value\">30 / 35 / 40 secondes</span><span> qui suivent :</span></p><ul><li>Le tueur ne peut pas voir votre <span style=\"color: rgb(241, 108, 101);\"><strong>aura</strong></span></li><li>Supprime les <span style=\"color: rgb(241, 108, 101);\"><strong>Gémissements de Douleur</strong></span> en étant <span class=\"description-term\">blessé</span>.</li><li>Vous gagnez l'Effet <span style=\"color: rgb(121, 199, 255);\"><strong>Endurance</strong></span>.</li></ul>",
     "analysisReadiness": "ready",
     "cooldown": null
   },
@@ -4704,7 +4704,7 @@
       }
     ],
     "effectImportStatus": "parsed",
-    "nativeDescriptionHtml": "<ul><li>L'<span class=\"description-term\">Aura</span> des Coffres fermés et des Objets lâchés au sol vous est révélée dans un rayon de <span class=\"description-value\">64 mètres</span>.</li></ul><ul><li>Augmente de <span class=\"description-value\">50%</span> les chances de trouver un Objet de Rareté élevée dans les Coffres.</li><li>Vous déverrouillez les coffres <span class=\"description-value\">200%</span> plus vite</li></ul>",
+    "nativeDescriptionHtml": "<ul><li>L'<span class=\"description-term\">Aura</span> des Coffres fermés et des Objets lâchés au sol vous est révélée.</li></ul><ul><li>Augmente de <span class=\"description-value\">50%</span> les chances de trouver un Objet de Rareté élevée dans les Coffres.</li><li>Vous déverrouillez les coffres <span class=\"description-value\">150 / 175 / 200 %</span> plus vite.</li></ul>",
     "analysisReadiness": "ready",
     "cooldown": null
   },
@@ -4857,7 +4857,7 @@
       }
     ],
     "effectImportStatus": "parsed",
-    "nativeDescriptionHtml": "<p>Tant que le tueur n'est pas en train de vous poursuivre :</p><ul><li>Recevez un avertissement sonore quand vous regardez dans la direction du Tueur dans un cône de <span class=\"description-value\">45</span> ° et dans un rayon de <span class=\"description-value\">32 mètres</span>.</li></ul><p><span>Recharge&nbsp;</span><span class=\"description-value\">45 secondes</span><span> à chaque activation.</span></p>",
+    "nativeDescriptionHtml": "<p>Tant que le tueur n'est pas en train de vous poursuivre, dès que vous regardez dans la direction du Tueur dans un cône de <span class=\"description-value\">45</span> ° et dans un rayon de <span class=\"description-value\">32 mètres</span> :</p><ul><li>Vous recevez un avertissement sonore.</li><li>Vous voyez l'<span style=\"color: rgb(241, 108, 101);\"><strong>aura</strong></span> du tueur pendant <span class=\"description-value\">3 secondes</span>.</li></ul><p><span>Recharge&nbsp;</span><span class=\"description-value\">55 / 50 / 45 secondes</span><span> à chaque activation.</span></p>",
     "analysisReadiness": "ready",
     "cooldown": 45
   },
@@ -5147,7 +5147,7 @@
       }
     ],
     "effectImportStatus": "parsed",
-    "nativeDescriptionHtml": "<p><span>Après avoir réparé des </span><span class=\"description-term\">Générateurs</span><span> pour un total de </span><span class=\"description-value\">30 secondes</span><span>&nbsp;et si vous réparer ce <span style=\"color: rgb(241, 108, 101);\"><strong>générateur </strong></span>seul(e) :</span></p><ul><li>Appuyer sur la Touche de Capacité&nbsp;pour bloquer le <span class=\"description-term\">Générateur</span>&nbsp;pendant <span class=\"description-value\">30 secondes</span></li><li>L'<span class=\"description-term\">Aura</span> du <span class=\"description-term\">Générateur</span> bloqué est révélée en blanc à tous les Survivants.</li></ul>",
+    "nativeDescriptionHtml": "<p><span>Après avoir réparé des </span><span class=\"description-term\">Générateurs</span><span> pour un total de </span><span class=\"description-value\">40 / 35 / 30 secondes</span><span>, si vous réparez un <span style=\"color: rgb(241, 108, 101);\"><strong>générateur</strong></span> seul(e) :</span></p><ul><li>Appuyez sur la touche de capacité&nbsp;pour bloquer le <span class=\"description-term\">Générateur</span>&nbsp;pendant <span class=\"description-value\">15 secondes</span>.</li><li>L'<span class=\"description-term\">Aura</span> du <span class=\"description-term\">Générateur</span> bloqué est révélée en blanc à tous les Survivants.</li></ul>",
     "analysisReadiness": "ready",
     "cooldown": null
   },
@@ -5787,7 +5787,7 @@
       }
     ],
     "effectImportStatus": "parsed",
-    "nativeDescriptionHtml": "<p>Les autres survivants vous décrochent <span class=\"description-value\">100% </span>plus vite</p><p>Une fois décroché, vous gagnez <span class=\"description-value\">5%</span> de rapidité en plus</p>",
+    "nativeDescriptionHtml": "<p>Les autres survivants vous décrochent <span class=\"description-value\">65 / 70 / 75 %</span> plus vite.</p><p>Une fois décroché, vous gagnez <span class=\"description-value\">7 %</span> de rapidité en plus.</p>",
     "analysisReadiness": "partial",
     "cooldown": null
   },
@@ -6211,7 +6211,7 @@
       }
     ],
     "effectImportStatus": "parsed",
-    "nativeDescriptionHtml": "<ul><li>À chaque fois que vous passez <span class=\"description-value\">15 secondes</span> dans le <span class=\"description-term\">Rayon de Terreur</span> du Tueur sans être poursuivi, Vous gagnez&nbsp;<span class=\"description-value\">1 Jeton</span>, jusqu'à un maximum de <span class=\"description-value\">4 jetons</span>.</li></ul><ul><li>Quand vous possédez au moins <span class=\"description-value\">1 Jeton</span>, les tests d'habileté standards sont remplacés par des tests d'habileté spéciaux. Réussir un test d'habileté spécial donne <span class=\"description-value\">4% de progression</span> supplémentaire.</li><li>La réussite ou l'échec d'un test d'habileté fait perdre un&nbsp;<span class=\"description-value\">1 jeton</span></li></ul>",
+    "nativeDescriptionHtml": "<ul><li>À chaque fois que vous passez <span class=\"description-value\">15 secondes</span> caché(e) dans le <span class=\"description-term\">Rayon de Terreur</span> du Tueur, à moins de <span class=\"description-value\">24 mètres</span> de lui, vous gagnez&nbsp;<span class=\"description-value\">1 Jeton</span>, jusqu'à un maximum de <span class=\"description-value\">2 / 3 / 4 jetons</span>.</li></ul><ul><li>Quand vous possédez au moins <span class=\"description-value\">1 Jeton</span>, les tests d'habileté standards sont remplacés par des tests d'habileté spéciaux. Réussir un test d'habileté spécial donne <span class=\"description-value\">4% de progression</span> supplémentaire.</li><li>La réussite ou l'échec d'un test d'habileté spécial fait perdre <span class=\"description-value\">1 jeton</span>.</li></ul>",
     "analysisReadiness": "ready",
     "cooldown": null
   },

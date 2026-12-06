@@ -1951,7 +1951,7 @@
           [
             {
               "type": "text",
-              "value": "Réduit la vitesse de ces Interactions de 40/35/30 %."
+              "value": "Augmente la vitesse de ces Interactions de 23/24/25 %."
             }
           ]
         ]
@@ -5321,7 +5321,7 @@
           [
             {
               "type": "text",
-              "value": "Appuyez sur la touche de Capacité Active près d'un Coffre, des Porte de Sortie, d'un Générateur, ou d'un Totem pour générer une Illusion Statique qui dure 100/110/120 secondes."
+              "value": "Appuyez sur la touche de Capacité Active près d'un Coffre, des Porte de Sortie, d'un Générateur, ou d'un Totem pour générer une Illusion Statique qui dure 40/50/60 secondes."
             }
           ],
           [
