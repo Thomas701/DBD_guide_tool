@@ -1,8 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { StatisticsConnection } from "../statistics/StatisticsConnection.js";
-import { statisticsBrowser } from "../../services/statistics-extension.js";
-import { BEHAVIOUR_UNLINKED_EVENT, behaviourLinked, type CollectorStatus } from "../../services/cloud-statistics.js";
+import { BEHAVIOUR_LINK_EVENT, behaviourLinked, type CollectorStatus } from "../../services/cloud-statistics.js";
 
 type GateState = "checking" | "required" | "open";
 
@@ -51,10 +50,10 @@ export function BehaviourSyncGate({ client, exempt, children }: { client: Supaba
     }, LOCKED_CHECK_MS);
     const refresh = (): void => { void check(); };
     window.addEventListener("focus", refresh);
-    window.addEventListener(BEHAVIOUR_UNLINKED_EVENT, refresh);
+    window.addEventListener(BEHAVIOUR_LINK_EVENT, refresh);
     return () => {
       active = false; window.clearInterval(timer);
-      window.removeEventListener("focus", refresh); window.removeEventListener(BEHAVIOUR_UNLINKED_EVENT, refresh);
+      window.removeEventListener("focus", refresh); window.removeEventListener(BEHAVIOUR_LINK_EVENT, refresh);
     };
   }, [client, exempt]);
   if (state === "open") return <>{children}</>;
@@ -62,22 +61,20 @@ export function BehaviourSyncGate({ client, exempt, children }: { client: Supaba
   return <BehaviourOnboarding revoked={revoked} />;
 }
 
+/** The extension's steps are shown while it is the way chosen; on a phone, the connection explains its own steps. */
 function BehaviourOnboarding({ revoked }: { revoked: string | null }) {
-  const browser = statisticsBrowser(navigator.userAgent);
   return <main className="account-page behaviour-gate" aria-labelledby="behaviour-gate-title">
     <section className="account-card behaviour-gate-card">
       <span className="eyebrow">Dernière étape avant d’accéder au site</span>
       <h1 id="behaviour-gate-title">Synchronisez vos parties Behaviour</h1>
-      <p className="behaviour-gate-lead">Les onglets (builds, perks, statistiques, classement, maps…) se débloquent <strong>dès que votre compte Behaviour est associé</strong>. Cette opération se fait une seule fois et prend environ deux minutes. La page s’ouvrira ensuite toute seule, sans rechargement.</p>
+      <p className="behaviour-gate-lead">Les onglets (builds, perks, statistiques, classement, maps…) se débloquent <strong>dès que votre compte Behaviour est associé</strong>. Cette opération se fait une seule fois et prend environ deux minutes, sur ordinateur comme sur téléphone. La page s’ouvrira ensuite toute seule, sans rechargement.</p>
       {revoked && <p className="behaviour-gate-warning" role="alert">Votre ancienne association n’est plus valable : {revoked} Reconnectez Behaviour ci-dessous.</p>}
-      {!browser.supported && <p className="behaviour-gate-warning" role="alert">Ce navigateur ne permet pas l’association. Ouvrez ce site <strong>sur un ordinateur</strong> avec Chrome, Edge, Opera ou Brave, connectez-vous avec le même compte Google, puis suivez les étapes ci-dessous. Vos données seront ensuite consultables ici aussi.</p>}
-      <ol className="behaviour-gate-steps">
+      <StatisticsConnection guide={<ol className="behaviour-gate-steps">
         <li><strong>Cliquez sur « Installer l’extension et connecter Behaviour »</strong>, juste en dessous des étapes (« Connecter Behaviour » si l’extension est déjà installée). La boutique officielle de l’extension s’ouvre dans un nouvel onglet.</li>
         <li><strong>Ajoutez l’extension</strong> à votre navigateur (bouton « Ajouter à Chrome » ou équivalent), puis <strong>revenez sur cet onglet</strong>. L’extension est détectée automatiquement.</li>
         <li><strong>Connectez-vous à votre compte Behaviour</strong> dans l’onglet officiel qui s’ouvre (le compte lié à Dead by Daylight). Votre mot de passe reste sur le site de Behaviour.</li>
         <li><strong>Attendez la confirmation</strong> « Compte Behaviour associé » : le site se débloque immédiatement. Ensuite, vos parties sont importées automatiquement toutes les 5 minutes, même navigateur fermé.</li>
-      </ol>
-      <StatisticsConnection />
+      </ol>} />
       <p className="behaviour-gate-why"><strong>Pourquoi ?</strong> Le MMR, le classement et les statistiques reposent sur vos parties. Seule l’autorisation de lecture de vos parties est transmise, chiffrée ; vous pouvez désactiver la synchronisation à tout moment depuis l’onglet Statistiques, le site se verrouille alors jusqu’à une nouvelle association. Le bouton « Se déconnecter » reste disponible en haut de la page.</p>
     </section>
   </main>;

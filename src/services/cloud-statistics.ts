@@ -13,8 +13,8 @@ export function behaviourLinked(status: CollectorStatus | null | undefined): boo
   return Boolean(status?.remote && (status.state !== "waiting_for_login" || !status.lastSeenAt));
 }
 
-/** Window event dispatched when this tab ends the Behaviour association, so the site locks without waiting for a check. */
-export const BEHAVIOUR_UNLINKED_EVENT = "dbd-behaviour-unlinked";
+/** Window event dispatched when this tab starts or ends the Behaviour association, so the site opens or locks without waiting for a check. */
+export const BEHAVIOUR_LINK_EVENT = "dbd-behaviour-link-changed";
 
 const historyCache = new Map<string, { watermark: string | null; entries: Map<string, unknown> }>();
 

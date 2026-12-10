@@ -1,4 +1,4 @@
-import { BehaviourStatisticsUnavailableError, collectBehaviourStatistics } from "../../../extension/behaviour-api.mjs";
+import { BehaviourLoginCodeError, BehaviourStatisticsUnavailableError, collectBehaviourStatistics, exchangeBehaviourCode } from "../../../extension/behaviour-api.mjs";
 import { readBehaviourIdentity, validBehaviourSession } from "../../../extension/behaviour-session.mjs";
 import { hashText } from "../../../extension/policy.mjs";
 
@@ -68,9 +68,18 @@ export function statisticsHandler({ url, serviceKey, request = fetch }) {
         if (body.action === "sync" && /^[a-f0-9]{64}$/.test(body.collector_token ?? "")) return reply({ ok: true, processed: 0 });
       } else return reply({ ok: false }, 400);
       if (body.action === "connect") {
-        if (!validBehaviourSession(body.session) || typeof body.timeZone !== "string") return reply({ ok: false, error: "Session Behaviour invalide." }, 400);
+        if (typeof body.timeZone !== "string") return reply({ ok: false, error: "Session Behaviour invalide." }, 400);
         try { new Intl.DateTimeFormat("en", { timeZone: body.timeZone }); } catch { return reply({ ok: false }, 400); }
-        await rpc("register_remote_statistics", { collector_token: body.collector_token, behaviour_session: body.session, fingerprint: await hashText(readBehaviourIdentity(JSON.stringify({ state: body.session }))), time_zone: body.timeZone });
+        // The extension sends the session it captured; a login without the extension sends its code and PKCE verifier.
+        let session = body.session;
+        if (body.code !== undefined) {
+          if (typeof body.code !== "string" || !/^[\x21-\x7e]{1,2048}$/.test(body.code) || typeof body.code_verifier !== "string"
+            || !/^[A-Za-z0-9._~-]{43,128}$/.test(body.code_verifier)) return reply({ ok: false, error: "Code de connexion Behaviour invalide.", reason: "login_code" }, 400);
+          try { session = await exchangeBehaviourCode(body.code, body.code_verifier, request); }
+          catch (cause) { if (cause instanceof BehaviourLoginCodeError) return reply({ ok: false, error: cause.message, reason: "login_code" }, 400); throw cause; }
+        }
+        if (!validBehaviourSession(session)) return reply({ ok: false, error: "Session Behaviour invalide." }, 400);
+        await rpc("register_remote_statistics", { collector_token: body.collector_token, behaviour_session: session, fingerprint: await hashText(readBehaviourIdentity(JSON.stringify({ state: session }))), time_zone: body.timeZone });
       }
       return reply({ ok: true, processed: await run(owner) });
     } catch {

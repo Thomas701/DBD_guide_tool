@@ -2,7 +2,14 @@ import { matchHistoryIdentity } from "../shared/match-history-identity.mjs";
 import { hashText } from "./policy.mjs";
 
 export const BEHAVIOUR_API = "https://account-backend.bhvr.com";
+/**
+ * Return address of a login started by the site without the extension (phones, browsers without extensions): one of
+ * the two Behaviour accepts for its statistics site. src/services/behaviour-login.ts opens the login with the same one.
+ */
+export const BEHAVIOUR_LOGIN_REDIRECT_URI = "https://stats.deadbydaylight.com/fr";
 export class BehaviourStatisticsUnavailableError extends Error {}
+/** A login code Behaviour refuses (expired, already used, or opened from another login): the player starts again. */
+export class BehaviourLoginCodeError extends Error {}
 
 const ASSETS = "https://assets.live.bhvraccount.com/";
 const HISTORY_LIMIT = 50;
@@ -93,15 +100,35 @@ export function readBehaviourNickname(profile, providers, provider) {
   return [...name].length >= 2 && [...name].length <= 40 && !/[\u0000-\u001f\u007f-\u009f]/.test(name) ? name : null;
 }
 
+/** The tokens of a /sso/token reply, in the form the official statistics site stores them, or null if malformed. */
+function readBehaviourTokens(data) {
+  const expirationDate = new Date(data?.refresh_token_expire_date).getTime();
+  if (typeof data?.access_token !== "string" || typeof data.refresh_token !== "string" || !Number.isFinite(data.expires_in) || !Number.isFinite(expirationDate)) return null;
+  return { authToken: { token: data.access_token, expirationDate: Date.now() + data.expires_in * 1_000, expired: false }, refreshToken: { token: data.refresh_token, expirationDate, expired: false } };
+}
+
+/**
+ * Exchanges the code of a Behaviour login the site opened itself (OAuth with PKCE, the official site's own flow) for a
+ * session. The code lands on the official site, which only exchanges codes of logins it started: the player copies the
+ * address back to the site, and only this server, given the verifier kept by the player's browser, can use the code.
+ */
+export async function exchangeBehaviourCode(code, verifier, request = fetch) {
+  const response = await request(`${BEHAVIOUR_API}/sso/token`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code, grant_type: "authorization_code", client_id: "DBDStats", redirect_uri: BEHAVIOUR_LOGIN_REDIRECT_URI, code_verifier: verifier }), signal: AbortSignal.timeout(15_000) });
+  if (response.status >= 500) throw new Error("Behaviour est temporairement indisponible.");
+  if (!response.ok) throw new BehaviourLoginCodeError("Behaviour a refusé ce code de connexion : il a expiré ou a déjà servi. Rouvrez la connexion Behaviour et copiez la nouvelle adresse.");
+  const tokens = readBehaviourTokens(await response.json());
+  if (!tokens) throw new Error("Connexion Behaviour invalide.");
+  return tokens;
+}
+
 export async function collectBehaviourStatistics(session, saveSession, request = fetch, timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone) {
   async function refresh() {
     if (!session.refreshToken?.token || session.refreshToken.expirationDate <= Date.now()) throw new Error("Connexion Behaviour expirée. Reconnectez Behaviour depuis le site.");
     const response = await request(`${BEHAVIOUR_API}/sso/token`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ grant_type: "refresh_token", client_id: "DBDStats", refresh_token: session.refreshToken.token }), signal: AbortSignal.timeout(15_000) });
     if (!response.ok) throw new Error(response.status >= 500 ? "Behaviour est temporairement indisponible." : "Connexion Behaviour révoquée. Reconnectez Behaviour depuis le site.");
-    const data = await response.json();
-    const expirationDate = new Date(data.refresh_token_expire_date).getTime();
-    if (typeof data.access_token !== "string" || typeof data.refresh_token !== "string" || !Number.isFinite(data.expires_in) || !Number.isFinite(expirationDate)) throw new Error("Renouvellement Behaviour invalide.");
-    session = { ...session, authToken: { token: data.access_token, expirationDate: Date.now() + data.expires_in * 1_000, expired: false }, refreshToken: { token: data.refresh_token, expirationDate, expired: false } };
+    const tokens = readBehaviourTokens(await response.json());
+    if (!tokens) throw new Error("Renouvellement Behaviour invalide.");
+    session = { ...session, ...tokens };
     await saveSession(session);
   }
   if (!session.authToken?.token || session.authToken.expirationDate <= Date.now() + 60_000) await refresh();

@@ -137,3 +137,46 @@ test("une session révoquée ne bloque pas les autres joueurs et ne divulgue pas
   assert.ok(!JSON.stringify(finished).includes("private-error-body"));
   assert.ok(!(await response.text()).includes("private-refresh"));
 });
+
+test("un téléphone associe Behaviour sans extension : le serveur échange le code contre une session", async () => {
+  const verifier = "v".repeat(43), exchanges = [], registered = [];
+  let refuse = false;
+  const handler = statisticsHandler({ url, serviceKey: "server-private-key", request: async (target, init) => {
+    if (target.endsWith("remote_statistics_owner")) return Response.json(JSON.parse(init.body).collector_token === collector ? owner : null);
+    if (target.endsWith("/sso/token")) {
+      exchanges.push(JSON.parse(init.body));
+      return refuse ? Response.json({ code: "invalid_grant" }, { status: 400 })
+        : Response.json({ access_token: behaviourToken("alice"), refresh_token: "private-refresh", expires_in: 3600, refresh_token_expire_date: new Date(Date.now() + 86400_000).toISOString() });
+    }
+    if (target.endsWith("register_remote_statistics")) { registered.push(JSON.parse(init.body)); return Response.json(owner); }
+    if (target.endsWith("claim_remote_statistics")) return Response.json([]);
+    assert.fail(`Unexpected request: ${target}`);
+  } });
+  const connect = body => handler(req({ action: "connect", collector_token: collector, timeZone: "Europe/Paris", ...body }));
+
+  const response = await connect({ code: "behaviour-code", code_verifier: verifier });
+  assert.equal(response.status, 200);
+  assert.deepEqual(exchanges, [{ code: "behaviour-code", grant_type: "authorization_code", client_id: "DBDStats", redirect_uri: "https://stats.deadbydaylight.com/fr", code_verifier: verifier }]);
+  assert.equal(registered.length, 1);
+  assert.equal(registered[0].behaviour_session.authToken.token, behaviourToken("alice"));
+  assert.equal(registered[0].behaviour_session.refreshToken.token, "private-refresh");
+  assert.equal(registered[0].fingerprint, await hashText("alice"));
+  assert.equal(registered[0].time_zone, "Europe/Paris");
+  assert.ok(!JSON.stringify(await response.json()).includes("private-refresh"));
+
+  refuse = true;
+  const refused = await connect({ code: "used-code", code_verifier: verifier });
+  assert.equal(refused.status, 400);
+  const refusal = await refused.json();
+  assert.match(refusal.error, /a refusé ce code/);
+  assert.equal(refusal.reason, "login_code");
+  assert.equal(registered.length, 1);
+
+  exchanges.length = 0;
+  for (const body of [{ code: "behaviour-code", code_verifier: "short" }, { code: "with space", code_verifier: verifier }, { code: 42, code_verifier: verifier }]) {
+    assert.equal((await connect(body)).status, 400);
+  }
+  assert.deepEqual(exchanges, [], "Behaviour is never contacted with an invalid code or verifier");
+  assert.equal((await handler(req({ action: "connect", collector_token: "d".repeat(64), timeZone: "Europe/Paris", code: "behaviour-code", code_verifier: verifier }))).status, 401);
+  assert.deepEqual(exchanges, [], "Only a signed-in player's collector can exchange a code");
+});

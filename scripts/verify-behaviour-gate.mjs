@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { chromium } from "playwright";
+import { createHash } from "node:crypto";
+import { chromium, devices } from "playwright";
 import { createServer } from "vite";
 
 // A player who associates Behaviour and then loses the association (disabled from the Statistics tab, disabled
@@ -13,6 +14,9 @@ const notLinked = { connected: false, remote: false, state: "waiting_for_login",
 const linked = () => ({ connected: true, remote: true, state: "success", message: "Synchronisé", lastSeenAt: new Date().toISOString() });
 let collector = notLinked;
 let workspace = null;
+/** Replies of the sync-statistics function to an association without the extension, in order; the bodies it received. */
+let connectReplies = [];
+const connections = [];
 const server = await createServer({ server: { host: "127.0.0.1", port: 0, strictPort: false }, logLevel: "error" });
 let browser;
 function session(user) {
@@ -28,7 +32,7 @@ try {
   page.setDefaultTimeout(20_000);
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
-  await page.route("https://dbd-test.supabase.co/**", async route => {
+  async function supabase(route) {
     const request = route.request();
     const url = new URL(request.url());
     const body = request.postDataJSON();
@@ -48,10 +52,18 @@ try {
     if (url.pathname === "/rest/v1/rpc/touch_account_activity") return reply(null);
     if (url.pathname === "/rest/v1/rpc/statistics_collector_status") return reply(collector);
     if (url.pathname === "/rest/v1/rpc/revoke_statistics_collector") { collector = notLinked; return reply(null); }
+    if (url.pathname === "/rest/v1/rpc/create_statistics_collector") return reply("c".repeat(64));
+    if (url.pathname === "/functions/v1/sync-statistics") {
+      connections.push(body);
+      const next = connectReplies.shift() ?? { status: 500, body: { ok: false } };
+      if (next.link) collector = linked();
+      return reply(next.body, next.status);
+    }
     if (url.pathname === "/rest/v1/player_statistics" || url.pathname === "/rest/v1/player_matches") return reply([]);
     if (url.pathname === "/rest/v1/rpc/player_match_accounts") return reply([]);
     throw new Error(`Unexpected mocked endpoint: ${url.pathname}`);
-  });
+  }
+  await page.route("https://dbd-test.supabase.co/**", supabase);
 
   const gate = page.getByRole("heading", { name: "Synchronisez vos parties Behaviour", exact: true });
   const nav = page.getByRole("navigation", { name: "Navigation principale" });
@@ -65,6 +77,10 @@ try {
     assert.equal(await gate.count(), 0, `${step} : la porte Behaviour ne doit plus être affichée.`);
   }
   const focus = () => page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  async function expectLockedOn(target, heading, step) {
+    await heading.waitFor({ timeout: 8_000 }).catch(() => { throw new Error(`${step} : le site devrait être verrouillé.`); });
+    assert.equal(await target.getByRole("navigation", { name: "Navigation principale" }).count(), 0, `${step} : les onglets ne doivent pas être accessibles.`);
+  }
 
   // 1. Never associated: the site is locked after signing in.
   await page.goto(`${origin}/`);
@@ -74,6 +90,15 @@ try {
   await page.locator(".account-toolbar").getByText(carol.email, { exact: true }).waitFor();
   await expectLocked("Compte jamais associé");
   assert.equal(await warning.filter({ hasText: "n’est plus valable" }).count(), 0);
+  // On a computer the extension comes first, with a way without it when its tab does not open.
+  const extensionGuide = page.locator(".behaviour-gate-steps");
+  await extensionGuide.waitFor();
+  await page.getByRole("button", { name: "Se connecter sans extension", exact: true }).click();
+  await page.getByRole("link", { name: "Ouvrir la connexion Behaviour", exact: true }).waitFor();
+  assert.equal(await extensionGuide.count(), 0, "Les étapes de l’extension ne concernent pas la connexion sans extension.");
+  await page.getByRole("button", { name: "Utiliser plutôt l’extension", exact: true }).click();
+  await extensionGuide.waitFor();
+  console.log("✓ ordinateur : extension proposée, connexion sans extension en secours");
 
   // 2. Associates Behaviour: the site opens by itself.
   collector = linked();
@@ -121,6 +146,72 @@ try {
   await page.waitForTimeout(1_000);
   await expectOpen("Statut illisible");
   console.log("✓ serveur indisponible → le site ouvert reste ouvert");
+
+  assert.deepEqual(errors, []);
+
+  // 9. On a phone (no extension possible), the association works without it: a real link opens Behaviour's login in a
+  // new tab, the player pastes back the address Behaviour ends on, and the site opens.
+  collector = notLinked;
+  const phone = await browser.newContext({ ...devices["Pixel 7"], permissions: ["clipboard-read", "clipboard-write"] });
+  await phone.route("https://dbd-test.supabase.co/**", supabase);
+  // Behaviour itself is never contacted by the test.
+  await phone.route("https://account-backend.bhvr.com/**", route => route.fulfill({ status: 200, contentType: "text/html", body: "<title>Behaviour</title><p>Connexion Behaviour</p>" }));
+  const mobile = await phone.newPage();
+  mobile.setDefaultTimeout(20_000);
+  mobile.on("pageerror", error => errors.push(error.message));
+  await mobile.goto(`${origin}/`);
+  await mobile.getByLabel("Email", { exact: true }).fill(carol.email);
+  await mobile.getByLabel("Mot de passe", { exact: true }).fill("Test-password-123");
+  await mobile.getByRole("button", { name: "Se connecter", exact: true }).click();
+  const mobileGate = mobile.getByRole("heading", { name: "Synchronisez vos parties Behaviour", exact: true });
+  await mobileGate.waitFor();
+  assert.equal(await mobile.getByText("Installer l’extension", { exact: false }).count(), 0, "Aucune extension ne s’installe sur un téléphone.");
+  assert.equal(await mobile.getByText("ce site sur un ordinateur", { exact: false }).count(), 0, "Le téléphone ne doit plus être renvoyé vers un ordinateur.");
+  const open = mobile.getByRole("link", { name: "Ouvrir la connexion Behaviour", exact: true });
+  const challenge = async () => {
+    const href = new URL(await open.getAttribute("href"));
+    assert.equal(href.origin + href.pathname, "https://account-backend.bhvr.com/sso/authorize");
+    assert.equal(href.searchParams.get("redirect_uri"), "https://stats.deadbydaylight.com/fr");
+    return href.searchParams.get("code_challenge");
+  };
+  const firstChallenge = await challenge();
+  assert.equal(await open.getAttribute("target"), "_blank");
+  const [behaviourTab] = await Promise.all([phone.waitForEvent("page"), open.tap()]);
+  await behaviourTab.waitForLoadState();
+  assert.match(behaviourTab.url(), /^https:\/\/account-backend\.bhvr\.com\/sso\/authorize\?/);
+  await behaviourTab.close();
+  console.log("✓ téléphone : la connexion Behaviour s’ouvre dans un nouvel onglet");
+
+  const address = mobile.getByLabel("Adresse de la page Behaviour", { exact: true });
+  const validate = mobile.getByRole("button", { name: "Valider", exact: true });
+  const mobileError = mobile.locator(".behaviour-code-login .error");
+  await address.fill("https://stats.deadbydaylight.com/fr/statistics");
+  await validate.tap();
+  await mobileError.filter({ hasText: "ne contient pas de code" }).waitFor();
+  assert.equal(connections.length, 0, "Une adresse sans code n’est pas envoyée au serveur.");
+
+  // A refused code (expired or used): explained, and the next login gets a new verifier.
+  connectReplies = [{ status: 400, body: { ok: false, error: "Behaviour a refusé ce code de connexion : il a expiré ou a déjà servi.", reason: "login_code" } }];
+  await address.fill("https://stats.deadbydaylight.com/fr?code=expired-code");
+  await validate.tap();
+  await mobileError.filter({ hasText: "a refusé ce code" }).waitFor();
+  assert.equal(connections[0].code, "expired-code");
+  assert.equal(createHash("sha256").update(connections[0].code_verifier).digest("base64url"), firstChallenge);
+  await mobile.waitForFunction(previous => new URL(document.querySelector(".behaviour-code-open")?.href ?? "https://x").searchParams.get("code_challenge") !== previous, firstChallenge);
+  const secondChallenge = await challenge();
+  assert.notEqual(secondChallenge, firstChallenge);
+  await expectLockedOn(mobile, mobileGate, "Code refusé");
+
+  // The address copied on the Behaviour page, pasted with the button: associated, and the site opens without a reload.
+  connectReplies = [{ status: 200, body: { ok: true, processed: 1 }, link: true }];
+  await mobile.evaluate(() => navigator.clipboard.writeText("https://stats.deadbydaylight.com/fr?code=fresh%2Bcode"));
+  await mobile.getByRole("button", { name: "Coller l’adresse copiée", exact: true }).tap();
+  await mobile.getByRole("navigation", { name: "Navigation principale" }).waitFor({ timeout: 8_000 });
+  assert.equal(await mobileGate.count(), 0);
+  assert.deepEqual({ ...connections[1], code_verifier: undefined, timeZone: undefined }, { action: "connect", collector_token: "c".repeat(64), code: "fresh+code", code_verifier: undefined, timeZone: undefined });
+  assert.equal(createHash("sha256").update(connections[1].code_verifier).digest("base64url"), secondChallenge);
+  console.log("✓ téléphone : adresse Behaviour collée → compte associé, site ouvert sans rechargement");
+  await phone.close();
 
   assert.deepEqual(errors, []);
   console.log("Porte Behaviour vérifiée.");

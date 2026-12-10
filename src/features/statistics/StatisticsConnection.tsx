@@ -1,12 +1,19 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { supabase } from "../../app/cloud.js";
-import { BEHAVIOUR_UNLINKED_EVENT, behaviourLinked } from "../../services/cloud-statistics.js";
+import { BEHAVIOUR_LINK_EVENT, behaviourLinked } from "../../services/cloud-statistics.js";
 import { statisticsBrowser, statisticsExtensionMessage, statisticsStoreUrl } from "../../services/statistics-extension.js";
+import { BehaviourCodeLogin } from "./BehaviourCodeLogin.js";
 
 const SETUP_KEY = "dbd-statistics-setup";
 
-export function StatisticsConnection() {
+/**
+ * Behaviour association. Browsers able to install the extension use it; phones and other browsers (and anyone whose
+ * extension or Behaviour tab does not open) associate without it, by bringing back the address of Behaviour's login.
+ * `guide` (the steps of the extension) is only shown while the extension is the way chosen.
+ */
+export function StatisticsConnection({ guide }: { guide?: ReactNode } = {}) {
   const browser = statisticsBrowser(navigator.userAgent);
+  const [mode, setMode] = useState<"extension" | "code">(browser.supported ? "extension" : "code");
   const [installed, setInstalled] = useState(false);
   const [linked, setLinked] = useState(false);
   const [pending, setPending] = useState(false);
@@ -72,7 +79,11 @@ export function StatisticsConnection() {
     const timer = window.setInterval(() => { if (sessionStorage.getItem(SETUP_KEY)) refresh(); }, 2_000);
     window.addEventListener("focus", refresh);
     window.addEventListener("message", extensionReady);
-    return () => { active = false; clearInterval(timer); window.removeEventListener("focus", refresh); window.removeEventListener("message", extensionReady); };
+    window.addEventListener(BEHAVIOUR_LINK_EVENT, refresh);
+    return () => {
+      active = false; clearInterval(timer);
+      window.removeEventListener("focus", refresh); window.removeEventListener("message", extensionReady); window.removeEventListener(BEHAVIOUR_LINK_EVENT, refresh);
+    };
   }, []);
 
   async function connect(): Promise<void> {
@@ -115,6 +126,12 @@ export function StatisticsConnection() {
     } else { void connect(); }
   }
 
+  /** Associating without the extension ends a pending extension setup, so it does not resume behind the player's back. */
+  function chooseMode(next: "extension" | "code"): void {
+    if (next === "code") { sessionStorage.removeItem(SETUP_KEY); setPending(false); attempted.current = true; }
+    setNotice(null); setError(null); setMode(next);
+  }
+
   async function disconnect(): Promise<void> {
     if (busyRef.current) return;
     generation.current++;
@@ -125,35 +142,41 @@ export function StatisticsConnection() {
       await statisticsExtensionMessage({ type: "DBD_EXTENSION_DISCONNECT", userId: userId.current }).catch(() => undefined);
       sessionStorage.removeItem(SETUP_KEY); attempted.current = false;
       setPending(false); setLinked(false); setNotice("Synchronisation désactivée. Vos statistiques enregistrées restent conservées.");
-      window.dispatchEvent(new Event(BEHAVIOUR_UNLINKED_EVENT));
+      window.dispatchEvent(new Event(BEHAVIOUR_LINK_EVENT));
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Déconnexion impossible."); }
     finally { busyRef.current = false; setBusy(false); }
   }
 
-  return <section className="statistics-connection" aria-label="Connexion Behaviour">
+  const extension = mode === "extension";
+  return <>{!linked && extension && guide}<section className="statistics-connection" aria-label="Connexion Behaviour">
     {linked ? <div className="statistics-connection-linked">
       <p role="status">✓ Compte Behaviour associé.</p>
       <button className="secondary-button statistics-disconnect" type="button" disabled={busy} onClick={() => void disconnect()}>Désactiver la synchronisation</button>
-    </div> : <ol className="statistics-setup-steps">
+    </div> : extension ? <ol className="statistics-setup-steps">
       <li className={installed ? "complete" : ""}>{installed ? "✓ Extension installée" : "Installer l’extension"}</li>
       <li>Se connecter à Behaviour</li>
       <li>Synchronisation automatique</li>
-    </ol>}
-    {!linked && (!browser.supported ? <p>Pour associer Behaviour, ouvrez ce site sur un ordinateur avec Chrome, Edge, Opera ou un navigateur Chromium compatible. Vos statistiques resteront ensuite consultables depuis vos autres appareils.</p> : <>
+    </ol> : <p className="statistics-connection-mode">{browser.supported ? "Connexion sans extension :" : "Sur ce navigateur, la connexion se fait sans extension, en trois étapes :"}</p>}
+    {!linked && (extension ? <>
       <button className="primary-button" type="button" disabled={busy || !ready} onClick={start}>
         {!ready ? "Vérification…" : busy ? "Connexion en cours…" : !installed ? pending ? "Vérifier l’extension installée" : "Installer l’extension et connecter Behaviour" : pending ? "Rouvrir la connexion Behaviour" : "Connecter Behaviour"}
       </button>
       {!installed && pending && <a href={storeUrl ?? `${import.meta.env.BASE_URL}extension-installation.html`} target="_blank" rel="noreferrer">Ouvrir l’installation</a>}
-      {!installed && !linked && <p>Une confirmation d’installation sera demandée par {browser.name}. Le site reprend ensuite automatiquement.</p>}
+      {!installed && <p>Une confirmation d’installation sera demandée par {browser.name}. Le site reprend ensuite automatiquement.</p>}
+      <p className="statistics-connection-alternative">L’extension ne s’installe pas ou l’onglet Behaviour ne s’ouvre pas ?{" "}
+        <button className="text-button" type="button" disabled={busy} onClick={() => chooseMode("code")}>Se connecter sans extension</button></p>
+    </> : <>
+      <BehaviourCodeLogin />
+      {browser.supported && <p className="statistics-connection-alternative"><button className="text-button" type="button" onClick={() => chooseMode("extension")}>Utiliser plutôt l’extension</button></p>}
     </>)}
-    {pending && !linked && <button className="secondary-button" type="button" disabled={busy} onClick={() => void disconnect()}>Annuler l’association</button>}
-    {pending && <p>Gardez le navigateur ouvert jusqu’à la confirmation de l’association.</p>}
+    {extension && pending && !linked && <button className="secondary-button" type="button" disabled={busy} onClick={() => void disconnect()}>Annuler l’association</button>}
+    {extension && pending && <p>Gardez le navigateur ouvert jusqu’à la confirmation de l’association.</p>}
     {notice && <p role="status" aria-live="polite">{notice}</p>}
     {error && <p className="error" role="alert">{error}</p>}
     <details><summary>Aide et confidentialité</summary>
-      <p>L’extension transmet uniquement l’autorisation Behaviour à Supabase, où elle est conservée chiffrée. Votre mot de passe reste sur le site officiel. Une reconnexion sera nécessaire si Behaviour révoque l’autorisation.</p>
+      <p>Seule l’autorisation Behaviour est transmise à Supabase, où elle est conservée chiffrée. Votre mot de passe reste sur le site officiel. Une reconnexion sera nécessaire si Behaviour révoque l’autorisation.</p>
       <p>Désactiver la synchronisation supprime les jetons du serveur et verrouille le site jusqu’à une nouvelle association. Vos parties enregistrées sont conservées. Sur un ordinateur partagé, utilisez un profil de navigateur distinct pour chaque joueur.</p>
-      <a href={`${import.meta.env.BASE_URL}extension-installation.html`} target="_blank" rel="noreferrer">Aide à l’installation</a>
+      <a href={`${import.meta.env.BASE_URL}extension-installation.html`} target="_blank" rel="noreferrer">Aide à l’installation de l’extension</a>
     </details>
-  </section>;
+  </section></>;
 }
