@@ -153,6 +153,14 @@ try {
     if (url.pathname === "/rest/v1/rpc/survivor_popularity") return reply([]);
     throw new Error(`Unexpected mocked endpoint: ${url.pathname}`);
   });
+  async function enableSound() {
+    await page.getByRole("button", { name: "Paramètres", exact: true }).click();
+    const settings = page.getByRole("dialog", { name: "Paramètres", exact: true });
+    const sound = settings.getByRole("checkbox", { name: "Activer le son", exact: true });
+    assert.equal(await sound.isChecked(), false, "A new account starts without background music");
+    await sound.check();
+    await settings.getByRole("button", { name: "Fermer", exact: true }).click();
+  }
   async function signIn(user) {
     await page.getByLabel("Email", { exact: true }).fill(user.email);
     await page.getByLabel("Mot de passe", { exact: true }).fill("Test-password-123");
@@ -219,6 +227,7 @@ try {
   }
   await page.goto(origin);
   await signIn(users.alice);
+  await enableSound();
   const nav = page.getByRole("navigation", { name: "Navigation principale" });
   await nav.getByRole("button", { name: "Killers", exact: true }).click();
   await page.locator(".killer-card").filter({ hasText: "The Doctor" }).click();
@@ -261,6 +270,7 @@ try {
   await page.locator('.tier-list-row[data-tier="unranked"] .tier-list-perk').waitFor();
   await page.getByRole("button", { name: "Se déconnecter", exact: true }).click();
   await signIn(users.bob);
+  await enableSound();
   assert.equal(await page.evaluate(async () => (await import("/src/services/account-storage.ts")).appStorage.getItem("dbd-build-tool.builds")), null);
   await saveBuild("Build Bob");
   await waitForSaved(users.bob.id, "Build Bob");

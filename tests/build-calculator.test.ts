@@ -721,6 +721,15 @@ test("conserve les perks d’une session même sans tueur sélectionné", () => 
   assert.deepEqual(session.equippedPerkIds, ["agitation"]);
 });
 
+test("coupe le fond sonore des nouveaux visiteurs sans toucher au choix des autres", () => {
+  const none = new Set<string>();
+  assert.equal(readAppSession(null, none, none).soundEnabled, false);
+  assert.equal(readAppSession("{", none, none).soundEnabled, false);
+  assert.equal(readAppSession(JSON.stringify({ side: "killer" }), none, none).soundEnabled, true);
+  assert.equal(readAppSession(JSON.stringify({ soundEnabled: true }), none, none).soundEnabled, true);
+  assert.equal(readAppSession(JSON.stringify({ soundEnabled: false }), none, none).soundEnabled, false);
+});
+
 test("restaure les éditeurs des deux camps et migre la sélection des anciennes sessions", () => {
   const characterIds = new Set(["trapper", "jake"]);
   const perkIds = new Set(["agitation", "survivor-lithe"]);

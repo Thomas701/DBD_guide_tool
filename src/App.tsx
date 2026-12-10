@@ -200,12 +200,13 @@ export default function App({ isAdmin = !isHostedApp, canManageAccounts = !isHos
       audio.volume = musicVolume;
       if (!soundEnabled) audio.pause();
     });
-    const terrorRadiusAudio = terrorRadiusAudioRef.current;
-    if (terrorRadiusAudio) {
-      terrorRadiusAudio.volume = terrorRadiusPlayback.volume;
-      if (!soundEnabled) terrorRadiusAudio.pause();
-    }
-  }, [soundEnabled, musicVolume, terrorRadiusPlayback.volume]);
+    if (!soundEnabled) terrorRadiusAudioRef.current?.pause();
+  }, [soundEnabled, musicVolume]);
+
+  useEffect(() => {
+    // The terror radius plays on demand even when sound is off: its volume slider must not stop it.
+    if (terrorRadiusAudioRef.current) terrorRadiusAudioRef.current.volume = terrorRadiusPlayback.volume;
+  }, [terrorRadiusPlayback.volume]);
 
   useEffect(() => {
     if (side === "survivor" && selectedKillerId && activeView !== "constants") void playDefaultTheme("survivor");

@@ -33,7 +33,7 @@ export const DEFAULT_APP_SESSION: AppSession = {
   dismissedPlayedBuilds: [],
   activeView: "build",
   side: "killer",
-  soundEnabled: true,
+  soundEnabled: false,
   musicVolume: 0.35,
   selectedKillerId: null,
   selectedPerkId: null,
@@ -66,7 +66,8 @@ export function readAppSession(raw: string | null, knownKillerIds: ReadonlySet<s
       dismissedPlayedBuilds: Array.isArray(value.dismissedPlayedBuilds) ? value.dismissedPlayedBuilds.filter((key): key is string => typeof key === "string") : [],
       activeView: value.activeView === "killers" || value.activeView === "perks" || value.activeView === "constants" || value.activeView === "maps" || value.activeView === "tiers" || value.activeView === "blindtest" || value.activeView === "statistics" || value.activeView === "administration" || value.activeView === "leaderboard" ? value.activeView : "build",
       side,
-      soundEnabled: typeof value.soundEnabled === "boolean" ? value.soundEnabled : DEFAULT_APP_SESSION.soundEnabled,
+      // Only new visitors start muted: a session saved before this setting existed played the music.
+      soundEnabled: typeof value.soundEnabled === "boolean" ? value.soundEnabled : true,
       musicVolume: clamp(value.musicVolume, DEFAULT_APP_SESSION.musicVolume, 0, 1),
       buildSessions,
       paneLayout: readNumberLayout(value.paneLayout, DEFAULT_APP_SESSION.paneLayout),
