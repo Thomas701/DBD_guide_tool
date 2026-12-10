@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "../../app/cloud.js";
-import { behaviourLinked } from "../../services/cloud-statistics.js";
+import { BEHAVIOUR_UNLINKED_EVENT, behaviourLinked } from "../../services/cloud-statistics.js";
 import { statisticsBrowser, statisticsExtensionMessage, statisticsStoreUrl } from "../../services/statistics-extension.js";
 
 const SETUP_KEY = "dbd-statistics-setup";
@@ -125,6 +125,7 @@ export function StatisticsConnection() {
       await statisticsExtensionMessage({ type: "DBD_EXTENSION_DISCONNECT", userId: userId.current }).catch(() => undefined);
       sessionStorage.removeItem(SETUP_KEY); attempted.current = false;
       setPending(false); setLinked(false); setNotice("Synchronisation désactivée. Vos statistiques enregistrées restent conservées.");
+      window.dispatchEvent(new Event(BEHAVIOUR_UNLINKED_EVENT));
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Déconnexion impossible."); }
     finally { busyRef.current = false; setBusy(false); }
   }
@@ -151,7 +152,7 @@ export function StatisticsConnection() {
     {error && <p className="error" role="alert">{error}</p>}
     <details><summary>Aide et confidentialité</summary>
       <p>L’extension transmet uniquement l’autorisation Behaviour à Supabase, où elle est conservée chiffrée. Votre mot de passe reste sur le site officiel. Une reconnexion sera nécessaire si Behaviour révoque l’autorisation.</p>
-      <p>Désactiver la synchronisation supprime les jetons du serveur. Vos parties enregistrées sont conservées. Sur un ordinateur partagé, utilisez un profil de navigateur distinct pour chaque joueur.</p>
+      <p>Désactiver la synchronisation supprime les jetons du serveur et verrouille le site jusqu’à une nouvelle association. Vos parties enregistrées sont conservées. Sur un ordinateur partagé, utilisez un profil de navigateur distinct pour chaque joueur.</p>
       <a href={`${import.meta.env.BASE_URL}extension-installation.html`} target="_blank" rel="noreferrer">Aide à l’installation</a>
     </details>
   </section>;

@@ -50,6 +50,8 @@ jobs:
         run: npm run test:mobile
       - name: Vérifier les comptes web
         run: npm run test:cloud
+      - name: Vérifier le verrouillage sans synchronisation Behaviour
+        run: npm run test:behaviour-gate
       - name: Vérifier les icônes et le préchargement audio
         run: npm run test:media
       - name: Vérifier l’extension Statistiques
