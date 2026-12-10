@@ -204,8 +204,9 @@ try {
   assert.equal(await app.getByText("✓ Compte Behaviour associé.").count(), 0, "The UI waits for the server confirmation");
   await app.evaluate(() => { window.remote = true; window.collectorState = "error"; });
   await app.getByText("✓ Compte Behaviour associé.").waitFor();
-  await app.getByText("Compte Behaviour associé. La collecte se poursuit automatiquement, même navigateur fermé.", { exact: true }).waitFor();
   assert.equal(await app.evaluate(() => window.createdCollectors), 1, "A collection error must keep the existing association");
+  // Collection failing: no promise that it goes on by itself (the statistics show the error and how to resolve it).
+  assert.equal(await app.getByText("Compte Behaviour associé. La collecte se poursuit automatiquement, même navigateur fermé.", { exact: true }).count(), 0);
   await app.getByLabel("Brouillon").evaluate(input => { input.style.visibility = "hidden"; });
   await app.screenshot({ path: join(root, ".tmp-extension-store-connected.png") });
   if (!statsPage.isClosed()) await statsPage.waitForEvent("close", { timeout: 10_000 });

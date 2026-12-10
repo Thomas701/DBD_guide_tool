@@ -150,6 +150,7 @@ try {
       if (url.pathname.endsWith("player_statistics")) return reply([{ overview: null, updated_at: updatedAt, imported_count: 2, fetched_count: 2, mmr_adjustments: mmrAdjustments.get(url.searchParams.get("user_id").slice(3)) }]);
       return reply([match, killerMatch].map(entry => ({ match_id: entry.id, entry, deleted: false })));
     }
+    if (url.pathname === "/rest/v1/rpc/survivor_popularity") return reply([]);
     throw new Error(`Unexpected mocked endpoint: ${url.pathname}`);
   });
   async function signIn(user) {
@@ -435,15 +436,20 @@ try {
 
   await nav.getByRole("button", { name: "Classement", exact: true }).click();
   await page.locator(".community-page tbody tr").nth(49).waitFor();
-  assert.deepEqual(await page.locator(".community-table-scroll thead th").allTextContents(), ["Position", "Pseudo", "Build le plus joué", "MMR estimé", "Rang", "MMR Streak", "Win Streak", "Victoires", "Défaites", "Statistiques"]);
+  assert.deepEqual(await page.locator(".community-table-scroll thead th").allTextContents(), ["Position", "Rang", "Pseudo", "Build le plus joué", "MMR ?", "MMR Streak", "Win Streak", "Victoires", "Défaites", "Statistiques"]);
   assert.equal(await page.locator(".community-table-scroll tbody .mmr-rank-badge").count(), 50);
   assert.equal(await page.locator(".community-table-scroll tbody .rank-unrated").count(), 1);
   assert.equal(await page.locator(".community-table-scroll tbody .provisional").count(), 1);
-  await page.locator(".mmr-rank-legend summary").click();
-  assert.equal(await page.locator(".mmr-rank-grid svg").count(), 6);
-  assert.deepEqual(await page.locator(".mmr-rank-grid .mmr-rank-copy strong").allTextContents(), ["Cendre", "Bronze", "Argent", "Or", "Irisé", "Demon"]);
+  // The ranks fold into a tab on the right edge; open, they list every rank from the highest, the player's own marked.
+  const ranksTab = page.locator(".leaderboard-ranks-tab");
+  await ranksTab.click();
+  const ranks = page.getByRole("complementary", { name: "Rangs et intervalles de MMR", exact: true });
+  assert.deepEqual(await ranks.locator(".leaderboard-ranks-copy strong").allTextContents(), ["Demon", "Irisé I", "Irisé II", "Irisé III", "Or I", "Or II", "Or III", "Argent I", "Argent II", "Argent III", "Bronze I", "Bronze II", "Bronze III", "Cendre I", "Cendre II", "Cendre III"]);
+  assert.equal(await ranks.locator("li .mmr-rank-badge svg").count(), 16);
+  await ranks.locator("li.current em").waitFor();
   await page.screenshot({ path: ".tmp-ranks-leaderboard-desktop.png" });
-  await page.locator(".mmr-rank-legend summary").click();
+  await ranks.getByRole("button", { name: "Replier le panneau des rangs", exact: true }).click();
+  await ranksTab.waitFor();
   assert.equal(await page.locator(".leaderboard-portrait").first().getAttribute("alt"), "Jake Park");
   assert.equal(await page.locator(".leaderboard-build").first().getByRole("button").count(), 4);
   assert.ok(await page.locator(".leaderboard-nickname").nth(1).evaluate(element => element.scrollWidth > element.clientWidth));
