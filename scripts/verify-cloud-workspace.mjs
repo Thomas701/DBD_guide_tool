@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { realpathSync } from "node:fs";
 import { chromium } from "playwright";
 import { createServer } from "vite";
 import { mapBehaviourMatches } from "../extension/behaviour-api.mjs";
@@ -34,7 +35,9 @@ let refreshes = 0;
 let offline = false;
 let bobNeedsPlatform = false;
 const visits = [];
-const server = await createServer({ server: { host: "127.0.0.1", port: 0, strictPort: false }, logLevel: "error" });
+// Real path as root: launched from "d:\…", Vite would serve the app under /@fs/D:/…, and the page's
+// import("/src/…") below would load a second copy of the module, without the signed-in account's storage.
+const server = await createServer({ root: realpathSync.native(process.cwd()), server: { host: "127.0.0.1", port: 0, strictPort: false }, logLevel: "error" });
 let browser;
 let page;
 function session(user) {
