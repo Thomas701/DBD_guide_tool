@@ -6,11 +6,16 @@ export function isAllowedSender(value, appUrl) {
   } catch { return false; }
 }
 
-export function validPairing(value) {
+/**
+ * A pairing sent by the site. Its Supabase project must be the extension's own: a script injected into the site must not
+ * be able to send the Behaviour session to a project it controls.
+ */
+export function validPairing(value, supabaseUrl) {
   if (!value || typeof value !== "object") return false;
   try {
     const url = new URL(value.supabaseUrl);
-    return url.protocol === "https:" && /^[a-z0-9-]+\.supabase\.co$/.test(url.hostname) && url.pathname === "/"
+    return url.protocol === "https:" && url.origin === new URL(supabaseUrl).origin
+      && /^[a-z0-9-]+\.supabase\.co$/.test(url.hostname) && url.pathname === "/"
       && !url.username && !url.password && !url.port && !url.search && !url.hash
       && typeof value.publishableKey === "string" && value.publishableKey.length >= 20 && value.publishableKey.length <= 2048
       && /^[a-f0-9]{64}$/.test(value.collectorToken)

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { fork } from "node:child_process";
 import { once } from "node:events";
-import { request } from "node:http";
+import { get, request } from "node:http";
 import test from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
@@ -233,4 +233,13 @@ test("les comptes Codex restent indépendants, le modèle choisi est utilisé et
   assert.equal(await readFile(join(vscodeProfile, "auth.json"), "utf8"), "session-vscode-intacte");
   const denied = await fetch(`${base}/api/assistant/openai/connect`, { method: "POST", headers: { Origin: "https://example.com", "Content-Type": "application/json" }, body: JSON.stringify({ apiKey: "test-session-key", model: "gpt-5-mini" }) });
   assert.equal(denied.status, 403);
+  // DNS rebinding: a same-origin GET from a foreign domain resolved to 127.0.0.1 has no Origin, only its Host.
+  const rebound = await new Promise((resolve, reject) => {
+    get(`${base}/api/statistics/cache`, { headers: { Host: `rebinding.example:${port}` } }, response => {
+      response.resume();
+      resolve(response.statusCode);
+    }).on("error", reject);
+  });
+  assert.equal(rebound, 403);
+  assert.equal((await fetch(`http://localhost:${port}/api/assistant/openai/status`)).status, 200);
 });

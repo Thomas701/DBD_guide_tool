@@ -1,4 +1,4 @@
-﻿import { APP_URL } from "./config.mjs";
+﻿import { APP_URL, SUPABASE_URL } from "./config.mjs";
 import { isAllowedSender, validPairing, hashText } from "./policy.mjs";
 import { readBehaviourIdentity, validBehaviourSession } from "./behaviour-session.mjs";
 
@@ -10,7 +10,7 @@ let syncing = null;
 async function resumePendingTransfer() {
   await privateStorage.setAccessLevel({ accessLevel: "TRUSTED_CONTEXTS" });
   const { behaviourSession, pairing } = await privateStorage.get(["behaviourSession", "pairing"]);
-  if (validBehaviourSession(behaviourSession) && validPairing(pairing)) {
+  if (validBehaviourSession(behaviourSession) && validPairing(pairing, SUPABASE_URL)) {
     await chrome.alarms.create(ALARM, { periodInMinutes: 5 });
     void sync().catch(() => undefined);
   } else await chrome.alarms.clear(ALARM);
@@ -36,7 +36,7 @@ chrome.runtime.onMessageExternal.addListener((message, sender, respond) => {
 async function rememberSession(session) {
   if (!validBehaviourSession(session)) return false;
   const { pairing } = await privateStorage.get("pairing");
-  if (!validPairing(pairing)) return false;
+  if (!validPairing(pairing, SUPABASE_URL)) return false;
   const fingerprint = await hashText(readBehaviourIdentity(JSON.stringify({ state: session })));
   if (pairing.fingerprint && pairing.fingerprint !== fingerprint) return false;
   if (pairing.cloudConnected && pairing.registeredExpiration >= session.authToken.expirationDate) return true;
@@ -94,7 +94,7 @@ async function handleExternal(message) {
     return { ok: true, userId: pairing?.userId ?? null, status: status ?? null, cloudConnected: Boolean(pairing?.cloudConnected), remoteSupported: true, guidedSetupSupported: true };
   }
   if (message?.type === "DBD_EXTENSION_PAIR") {
-    if (!validPairing(message.pairing)) return { ok: false, error: "Configuration invalide." };
+    if (!validPairing(message.pairing, SUPABASE_URL)) return { ok: false, error: "Configuration invalide." };
     if (syncing) await syncing.catch(() => undefined);
     const { pairing: previous } = await privateStorage.get("pairing");
     if (previous?.userId !== message.pairing.userId) await privateStorage.remove("behaviourSession");
@@ -142,7 +142,7 @@ function sync() {
 
 async function runSync() {
   const { pairing, behaviourSession } = await privateStorage.get(["pairing", "behaviourSession"]);
-  if (!validPairing(pairing)) return;
+  if (!validPairing(pairing, SUPABASE_URL)) return;
   if (!validBehaviourSession(behaviourSession) && !pairing.cloudConnected) {
     await captureOpenSession();
     const next = await privateStorage.get("behaviourSession");

@@ -2,7 +2,7 @@ import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
 import { resolve, join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { APP_URL } from "../extension/config.mjs";
+import { APP_URL, SUPABASE_URL } from "../extension/config.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const output = join(root, ".tmp-statistics-extension");
@@ -16,12 +16,15 @@ for (const file of files) {
 }
 const appUrl = new URL(process.env.VITE_SITE_URL ?? APP_URL);
 if (appUrl.protocol !== "https:" && !["localhost", "127.0.0.1"].includes(appUrl.hostname)) throw new Error("Le site de l’extension doit utiliser HTTPS.");
-await writeFile(join(output, "config.mjs"), `export const APP_URL = ${JSON.stringify(appUrl.href)};\n`);
+const supabaseUrl = new URL(process.env.VITE_SUPABASE_URL || SUPABASE_URL);
+if (supabaseUrl.protocol !== "https:") throw new Error("Le projet Supabase de l’extension doit utiliser HTTPS.");
+// The extension only pairs with this project (extension/policy.mjs validPairing).
+await writeFile(join(output, "config.mjs"), `export const APP_URL = ${JSON.stringify(appUrl.href)};\nexport const SUPABASE_URL = ${JSON.stringify(supabaseUrl.origin)};\n`);
 const manifest = JSON.parse(await readFile(join(output, "manifest.json"), "utf8"));
 manifest.externally_connectable.matches = [`${appUrl.origin}/*`];
 const appMatch = `${appUrl.origin}${appUrl.pathname}*`;
 manifest.content_scripts[1].matches = [appMatch];
-manifest.host_permissions = [manifest.host_permissions[0], `${new URL(process.env.VITE_SUPABASE_URL ?? "https://stlhqufxhcaqsllspmgr.supabase.co").origin}/*`, appMatch];
+manifest.host_permissions = [manifest.host_permissions[0], `${supabaseUrl.origin}/*`, appMatch];
 await writeFile(join(output, "manifest.json"), JSON.stringify(manifest, null, 2));
 
 const quote = value => `'${value.replaceAll("'", "''")}'`;

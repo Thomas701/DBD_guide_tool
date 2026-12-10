@@ -1,5 +1,5 @@
 DBD Build Analyzer — Statistiques (Chrome, Edge, Opera et navigateurs Chromium compatibles)
-Version 0.4.2
+Version 0.4.3
 
 Installation depuis la boutique officielle :
 1. Dans le site, ouvrez Statistique et cliquez sur « Installer l’extension et connecter Behaviour ».

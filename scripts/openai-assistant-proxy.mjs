@@ -16,10 +16,13 @@ const browserProvider = new BrowserChatGPTProvider();
 const codexProvider = new CodexChatGPTProvider();
 const dbdStatisticsProvider = new DbdStatisticsProvider();
 const API_VERSION = 18;
+const LOCAL_HOSTNAMES = new Set(["127.0.0.1", "localhost", "[::1]"]);
 const serviceRevision = readServiceRevision();
 let statisticsSyncPromise = null;
 
 const server = createServer(async (request, response) => {
+  // DNS rebinding: a foreign domain pointed at 127.0.0.1 keeps its own name in Host and reads GET routes without an Origin.
+  if (!isLocalHostname(request.headers.host)) return send(response, 403, { error: "Hôte non autorisé." });
   const origin = request.headers.origin;
   if (origin && !isAllowedOrigin(origin)) return send(response, 403, { error: "Origine non autorisée." });
   if (origin) response.setHeader("Access-Control-Allow-Origin", origin);
@@ -301,8 +304,16 @@ function isLegacyRequest(value) {
 function isAllowedOrigin(origin) {
   try {
     const url = new URL(origin);
-    return (url.protocol === "http:" || url.protocol === "https:")
-      && (url.hostname === "127.0.0.1" || url.hostname === "localhost" || url.hostname === "[::1]");
+    return (url.protocol === "http:" || url.protocol === "https:") && LOCAL_HOSTNAMES.has(url.hostname);
+  } catch {
+    return false;
+  }
+}
+
+function isLocalHostname(host) {
+  if (typeof host !== "string" || !host) return false;
+  try {
+    return LOCAL_HOSTNAMES.has(new URL(`http://${host}`).hostname);
   } catch {
     return false;
   }

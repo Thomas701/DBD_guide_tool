@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { runInNewContext } from "node:vm";
 import { isAllowedSender, validPairing, hashText } from "../extension/policy.mjs";
-import { APP_URL } from "../extension/config.mjs";
+import { APP_URL, SUPABASE_URL } from "../extension/config.mjs";
 import { createStatisticsParser, prioritizeMatchRetries } from "../shared/statistics-parser.mjs";
 import { matchHistoryIdentity } from "../shared/match-history-identity.mjs";
 import { buildMatchHistoryEntryId } from "./match-history-id.mjs";
@@ -236,12 +236,18 @@ test("l’extension refuse les autres sites, y compris les autres projets GitHub
 });
 
 test("l’association ne permet pas un serveur arbitraire ou un jeton invalide", () => {
-  const pairing = { supabaseUrl: "https://test-project.supabase.co", publishableKey: "sb_publishable_test_key_12345", collectorToken: "a".repeat(64), userId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" };
-  assert.equal(validPairing(pairing), true);
-  for (const url of ["https://evil.example", "http://test-project.supabase.co", "https://test-project.supabase.co.evil.example", "https://test-project.supabase.co/other", "https://test-project.supabase.co/?target=evil"]) {
-    assert.equal(validPairing({ ...pairing, supabaseUrl: url }), false);
+  const project = "https://test-project.supabase.co";
+  const pairing = { supabaseUrl: project, publishableKey: "sb_publishable_test_key_12345", collectorToken: "a".repeat(64), userId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" };
+  assert.equal(validPairing(pairing, project), true);
+  assert.equal(validPairing({ ...pairing, supabaseUrl: `${project}/` }, project), true);
+  for (const url of ["https://evil.example", "http://test-project.supabase.co", "https://test-project.supabase.co.evil.example", "https://test-project.supabase.co/other", "https://test-project.supabase.co/?target=evil",
+    "https://attacker-project.supabase.co", "https://test-project.supabase.co:8443"]) {
+    assert.equal(validPairing({ ...pairing, supabaseUrl: url }, project), false);
   }
-  assert.equal(validPairing({ ...pairing, collectorToken: "expired" }), false);
+  assert.equal(validPairing({ ...pairing, collectorToken: "expired" }, project), false);
+  // The packaged extension only pairs with the site's own project.
+  assert.equal(validPairing(pairing, SUPABASE_URL), false);
+  assert.equal(validPairing({ ...pairing, supabaseUrl: SUPABASE_URL }, SUPABASE_URL), true);
 });
 
 test("le navigateur et le collecteur local calculent les mêmes identifiants", async () => {

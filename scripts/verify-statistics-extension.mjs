@@ -3,6 +3,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { chromium } from "playwright";
 import { createHash } from "node:crypto";
+import { pathToFileURL } from "node:url";
 import { build } from "esbuild";
 import { APP_URL } from "../extension/config.mjs";
 import { behaviourSession } from "../tests/fixtures/behaviour-api.mjs";
@@ -10,7 +11,9 @@ import { behaviourSession } from "../tests/fixtures/behaviour-api.mjs";
 const root = process.cwd(), profile = await mkdtemp(join(root, ".tmp-extension-browser-"));
 const extension = resolve(".tmp-statistics-extension"), id = "cljdeckobhfikpiecnpjlhmlbaeoalgh";
 const channel = process.env.STATISTICS_BROWSER_CHANNEL ?? "chromium";
-const pairing = { userId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", supabaseUrl: "https://test-project.supabase.co", publishableKey: "sb_publishable_test_1234567890", collectorToken: "a".repeat(64) };
+// The extension only pairs with the project written into its build; every request to it is stubbed below.
+const { SUPABASE_URL } = await import(pathToFileURL(join(extension, "config.mjs")).href);
+const pairing = { userId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", supabaseUrl: SUPABASE_URL, publishableKey: "sb_publishable_test_1234567890", collectorToken: "a".repeat(64) };
 let context, onboardingProfile;
 try {
   async function launch() {

@@ -64,9 +64,10 @@ export function hasMeaningfulDescriptionContent(html: string): boolean {
   if (!trimmed) return false;
   if (typeof document === "undefined") return trimmed.length > 0;
 
-  const root = document.createElement("div");
-  root.innerHTML = trimmed;
-  return (root.textContent ?? "").trim().length > 0;
+  // A template parses without running handlers or loading images: the editor passes its raw, unsanitized content here.
+  const template = document.createElement("template");
+  template.innerHTML = trimmed;
+  return (template.content.textContent ?? "").trim().length > 0;
 }
 
 function renderInlineNodesToHtml(nodes: readonly RichInlineNode[]): string {
