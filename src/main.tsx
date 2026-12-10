@@ -1,6 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
+import { InstallAppPrompt } from "./components/InstallAppPrompt.js";
 import { AccountApp } from "./features/account/AccountApp.js";
 import "./styles.css";
 import "./mobile.css";
@@ -17,5 +18,6 @@ if (import.meta.env.PROD && "serviceWorker" in navigator) {
 createRoot(root).render(
   <StrictMode>
     <AccountApp />
+    <InstallAppPrompt />
   </StrictMode>
 );

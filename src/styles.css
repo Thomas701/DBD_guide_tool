@@ -2660,6 +2660,26 @@ button:disabled {
 .leaderboard-perk-dialog::backdrop { background: #0009; backdrop-filter: blur(3px); }
 .leaderboard-perk-dialog > header { position: sticky; top: 0; z-index: 1; min-height: 60px; gap: 16px; background: #171c20; }
 .leaderboard-perk-dialog > header > button { width: 44px; height: 44px; flex-shrink: 0; }
+
+/* Offer to install the site as an app (phones only, see InstallAppPrompt): a sheet at the bottom, within thumb reach. */
+.install-app-dialog { width: min(440px, calc(100vw - 24px)); max-width: calc(100vw - 24px); max-height: calc(100dvh - 24px); margin: auto auto max(12px, env(safe-area-inset-bottom)); padding: 0; overflow-y: auto; overscroll-behavior: contain; color: var(--text-primary); }
+.install-app-dialog[open] { animation: install-app-in .24s ease-out; }
+.install-app-dialog::backdrop { background: #000b; backdrop-filter: blur(3px); }
+.install-app-dialog > header { gap: 12px; min-height: 68px; padding: 10px 8px 10px 14px; }
+.install-app-dialog > header img { width: 44px; height: 44px; flex-shrink: 0; border-radius: 10px; }
+.install-app-dialog > header h2 { flex: 1; font-size: 1.125rem; }
+.install-app-dialog > header > button { width: 44px; height: 44px; flex-shrink: 0; font-size: 1.5rem; }
+.install-app-content { display: grid; gap: 14px; padding: 16px; font-size: .9375rem; line-height: 1.45; }
+.install-app-content p { margin: 0; color: #d6d8da; }
+.install-app-content p.install-app-hint { color: var(--text-secondary); font-size: .8125rem; }
+.install-app-steps { display: grid; gap: 10px; margin: 0; padding: 12px 14px 12px 34px; border: 1px solid #30363b; border-radius: 8px; background: #12171b; }
+.install-app-steps li::marker { color: var(--gold); font-weight: 800; }
+.install-app-share { width: 1.3em; height: 1.3em; vertical-align: -.3em; color: #5ea8ff; }
+.install-app-actions { display: grid; gap: 8px; margin-top: 2px; }
+.install-app-actions .primary-button, .install-app-actions .secondary-button { min-height: 48px; font-size: .9375rem; }
+.install-app-actions .text-button { min-height: 44px; color: var(--text-secondary); font-size: .875rem; text-decoration: underline; text-underline-offset: 3px; }
+@keyframes install-app-in { from { opacity: 0; transform: translateY(24px); } }
+@media (prefers-reduced-motion: reduce) { .install-app-dialog[open] { animation: none; } }
 .leaderboard-perk-description { padding: 20px; font-size: 1rem; line-height: 1.65; }
 .leaderboard-perk-description > img { width: 80px; height: 80px; margin: 0 auto 16px; object-fit: contain; }
 .community-killer-required select { border-color: #e3ad54; animation: community-filter-pulse 1.8s ease-in-out infinite; }

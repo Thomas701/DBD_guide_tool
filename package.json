@@ -32,6 +32,7 @@
     "build:site": "npm run build:app && npm run build:extension",
     "test:cloud": "node scripts/verify-cloud-workspace.mjs",
     "test:behaviour-gate": "node scripts/verify-behaviour-gate.mjs",
+    "test:install-prompt": "node scripts/verify-install-prompt.mjs",
     "test:media": "node scripts/verify-media-loading.mjs",
     "optimize:icons": "node scripts/optimize-catalog-icons.mjs",
     "test:extension": "npm run build:extension && node scripts/verify-statistics-extension.mjs",
