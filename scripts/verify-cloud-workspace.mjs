@@ -136,7 +136,7 @@ try {
     if (url.pathname === "/rest/v1/rpc/save_workspace") {
       if (offline) return route.abort("internetdisconnected");
       const current = workspaces.get(userId) ?? { revision: 0 };
-      if (current.revision !== body.expected_revision) return reply({ code: "40001", message: "Workspace changed" }, 409);
+      if (current.revision !== body.expected_revision) return reply({ code: "PT409", message: "Workspace changed" }, 409);
       workspaces.set(userId, { data: body.workspace_data, revision: current.revision + 1 });
       return reply(current.revision + 1);
     }

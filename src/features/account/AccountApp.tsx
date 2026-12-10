@@ -118,10 +118,12 @@ function AccountWorkspace({ client, user }: { client: SupabaseClient; user: User
   const active = useRef(true);
   const schedule = useRef(() => {});
   useAccountActivity(client);
-  const [workspace] = useState(() => new CloudWorkspace(createAccountStorage(window.localStorage, user.id, () => schedule.current()), workspaceRemote(client, user.id)));
+  // What another device saved and was merged here: the open page refreshes it as for a change from another tab.
+  const [workspace] = useState(() => new CloudWorkspace(createAccountStorage(window.localStorage, user.id, () => schedule.current()), workspaceRemote(client, user.id),
+    keys => keys.forEach(key => window.dispatchEvent(new StorageEvent("storage", { key })))));
 
   async function flush(): Promise<void> {
-    if (!workspace.local.pending()) return;
+    if (!workspace.local.pending()) { if (active.current) setStatus("Données synchronisées"); return; }
     if (active.current) setStatus("Sauvegarde en cours…");
     try {
       await workspace.flush();
@@ -165,7 +167,10 @@ function AccountWorkspace({ client, user }: { client: SupabaseClient; user: User
     active.current = true;
     void load();
     const retry = (): void => {
-      void flush().catch(() => undefined);
+      // Changes waiting here are saved (merged with another device's if needed); otherwise, on screen, the other
+      // device's arrive.
+      if (workspace.local.pending()) void flush().catch(() => undefined);
+      else if (document.visibilityState !== "hidden") void workspace.refresh().catch(() => undefined);
       void readNickname().then(value => { if (active.current) setNickname(value); }).catch(() => undefined);
     };
     const beforeUnload = (event: BeforeUnloadEvent): void => { if (workspace.local.pending()) { event.preventDefault(); event.returnValue = ""; } };
@@ -178,6 +183,8 @@ function AccountWorkspace({ client, user }: { client: SupabaseClient; user: User
     };
     window.addEventListener("online", retry);
     window.addEventListener("focus", retry);
+    // Phones: back to the browser or to the installed app, without a focus event.
+    document.addEventListener("visibilitychange", retry);
     window.addEventListener("beforeunload", beforeUnload);
     window.addEventListener("storage", storageChanged);
     const interval = window.setInterval(retry, 30_000);
@@ -187,6 +194,7 @@ function AccountWorkspace({ client, user }: { client: SupabaseClient; user: User
       window.clearInterval(interval);
       window.removeEventListener("online", retry);
       window.removeEventListener("focus", retry);
+      document.removeEventListener("visibilitychange", retry);
       window.removeEventListener("beforeunload", beforeUnload);
       window.removeEventListener("storage", storageChanged);
       setViewedUserId(null);
