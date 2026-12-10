@@ -26,7 +26,7 @@ export function SelectedKillerCard({ killer, side, readOnly = false, onChange, o
         <button className="empty-killer-card" type="button" onClick={onChange}>
           <span aria-hidden="true">+</span>
           <strong>Choisir un {side === "survivor" ? "survivant" : "tueur"}</strong>
-          <small>Ouvre le catalogue dans la zone centrale</small>
+          <small>Ouvre la liste des {side === "survivor" ? "survivants" : "tueurs"}</small>
         </button>
       </div>
     );

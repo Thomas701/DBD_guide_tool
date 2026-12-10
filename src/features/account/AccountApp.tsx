@@ -228,8 +228,8 @@ function AccountWorkspace({ client, user }: { client: SupabaseClient; user: User
   }
   return <>
     <div className="account-toolbar" aria-label="Mon compte">
-      <span>{user.email ?? "Mon compte"}</span><span role="status">{status}</span>
-      {!preview && <><span>Pseudo Behaviour : {nickname}</span>
+      <span className="account-email">{user.email ?? "Mon compte"}</span><span className="account-status" role="status">{status}</span>
+      {!preview && <><span className="account-nickname"><span className="account-nickname-label">Pseudo Behaviour :{" "}</span>{nickname}</span>
       <button className="text-button" type="button" disabled={busy} onClick={() => void signOut()}>Se déconnecter</button></>}
     </div>
     {preview && <div className="account-preview-banner" role="status">Lecture seule · compte de {preview.email ?? preview.id}<button type="button" className="secondary-button" onClick={stopPreview}>Quitter la visualisation</button></div>}

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { isHostedApp } from "../../app/cloud.js";
 import { formatMatchDate } from "../../services/match-date.js";
 import { StatisticsConnection } from "./StatisticsConnection.js";
@@ -405,9 +405,14 @@ function HistoryPanel({
   onDelete: ((match: MatchHistoryEntry) => void) | undefined;
   onInspectPlayer: ((player: CommunityPlayer) => void) | undefined;
 }) {
+  // On a phone the five filters take half a screen: they fold behind a button, open when the player needs them.
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const filtersId = useId();
+  const filtered = queueFilter !== "all" || roleFilter !== "all" || mapFilter !== "all" || killerFilters.length > 0 || survivorFilters.length > 0;
   return <section className="statistics-history-section" aria-label="Historique des parties">
     <div className="statistics-history-toolbar">
-      <div className="statistics-filter-grid">
+      <button className="secondary-button mobile-filter-toggle" type="button" aria-expanded={filtersOpen} aria-controls={filtersId} onClick={() => setFiltersOpen(!filtersOpen)}>Filtres de l’historique{filtered ? " · actifs" : ""}</button>
+      <div id={filtersId} className={`statistics-filter-grid${filtersOpen ? " expanded" : ""}`}>
         <label className="statistics-filter-field">
           <span>Mode</span>
           <select value={queueFilter} onChange={(event) => onQueueFilterChange(event.target.value as QueueFilter)}>

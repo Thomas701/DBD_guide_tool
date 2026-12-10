@@ -245,3 +245,154 @@
 @media (min-width: 600px) and (max-width: 900px) {
   .workspace-catalog-panel .perk-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* Second mobile pass (phones): measured on every screen at 390 px — header height, content cut off on the right,
+   controls narrower than a finger, filters taking half a screen. */
+@media (max-width: 900px) {
+  /* Account bar: nickname in bold, email and sync state on one small line, sign-out on the right (one row of 44 px
+     instead of two). The "Pseudo Behaviour :" label stays for screen readers. */
+  .account-toolbar { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "nick nick out" "mail state out"; align-items: center; gap: 0 8px; padding: 4px max(12px, env(safe-area-inset-right)) 4px max(12px, env(safe-area-inset-left)); }
+  .account-toolbar > .account-nickname { grid-area: nick; min-width: 0; overflow: hidden; color: #f3f4f6; font-size: .875rem; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+  .account-nickname-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .account-toolbar > :is(.account-email, .account-status) { min-width: 0; overflow: hidden; color: #aeb5bd; font-size: .75rem; text-overflow: ellipsis; white-space: nowrap; }
+  .account-toolbar > .account-email { grid-area: mail; max-width: 18ch; }
+  .account-toolbar > .account-status { grid-area: state; }
+  .account-toolbar > .account-status::before { content: "· "; }
+  .account-toolbar > button { grid-area: out; margin: 0; padding: 0 4px; font-size: .8125rem; }
+  .account-toolbar:not(:has(> button)) { grid-template-areas: "mail state"; grid-template-columns: auto minmax(0, 1fr); }
+
+  /* Checkbox options: the whole label line is the touch target. */
+  .app-shell :is(.sound-toggle, .constants-toggle, .maps-toggle) { min-height: 44px; display: inline-flex; align-items: center; }
+
+  /* Main tabs: the row scrolls sideways; faded edges show that more tabs follow. */
+  .main-navigation { padding-inline: 12px 28px; -webkit-mask-image: linear-gradient(90deg, transparent, #000 12px, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(90deg, transparent, #000 12px, #000 calc(100% - 28px), transparent); }
+
+  /* Inputs inherited the heavy weight of their labels: "Tous les royaum…", "Intérieur et exté…". */
+  .app-shell :is(.maps-toolbar, .maps-search, .constants-search, .statistics-filter-field, .statistics-mmr-filters, .community-filters) :is(input, select) { font-weight: 500; }
+  /* Maps: realm and type need the full width ("Intérieur et extérieur"); floors and sort share a row. */
+  .maps-toolbar label:not(.maps-toggle):nth-child(-n+2) { flex-basis: 100%; }
+
+  /* Build: empty character card (was squeezed to 67 px and cut off by the global 44 px button rule). */
+  .app-shell .empty-killer-card { min-height: 104px; padding: 12px; }
+  .empty-killer-card strong { font-size: .9375rem; }
+  .empty-killer-card small { color: #8b9297; font-size: .8125rem; }
+  /* Selected character: round 44 px controls instead of 22 × 44 ovals; the info button no longer hides under the
+     remove button. */
+  .app-shell :is(.killer-card-audio, .terror-volume-toggle) { width: 44px; height: 44px; font-size: .875rem; }
+  .app-shell .killer-card-info { top: 6px; right: 54px; width: 44px; height: 44px; font-size: 1rem; }
+  .selected-killer-info { padding-right: 104px; }
+  .terror-audio-control { margin-right: -92px; }
+  .terror-radius-player { grid-template-columns: 44px auto minmax(26px, 1fr) 0fr 44px; font-size: .75rem; }
+  .app-shell .manager-icon-button { min-width: 44px; }
+  .open-build-row { grid-template-columns: minmax(0, 1fr) 44px; }
+  .manager-edit-row { grid-template-columns: minmax(0, 1fr) 44px auto; }
+  .app-shell :is(.open-build-row, .manager-edit-row) .manager-icon-button { width: 44px; height: 44px; }
+  .played-build-actions > button { min-height: 44px; }
+  .played-build-actions > .text-button { min-width: 44px; font-size: 1.125rem; }
+
+  /* Characters: the view switch beside the search, the sort order beside the sort: two rows instead of three. */
+  .workspace-catalog-panel .catalog-filter-toolbar { grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
+  .workspace-catalog-panel .catalog-filter-toolbar .search-field { grid-column: 1; grid-row: 1; }
+  .workspace-catalog-panel .catalog-filter-toolbar .view-toggle { grid-column: 2; grid-row: 1; }
+  .workspace-catalog-panel .catalog-filter-toolbar .direction-button { grid-column: 2; grid-row: 2; }
+  .workspace-catalog-panel .catalog-filter-toolbar :is(.direction-button, .view-toggle) { padding-inline: 10px; }
+  .workspace-catalog-panel .catalog-filter-toolbar select { min-width: 0; }
+  .catalog-selector-heading .filter-panel-toggle { width: 44px; height: 44px; }
+
+  /* Perk filters: the "Au moins une / Toutes" switch and the help mark were 10 px. */
+  .perk-advanced-filters :is(.segmented-control span, .filter-help) { font-size: .875rem; }
+  .perk-advanced-filters .filter-help { width: 32px; height: 32px; }
+
+  /* Constants: the section grid grew to the table's minimum width, so text and columns were cut on the right. */
+  .constants-content, .constants-section, .constants-section > div { grid-template-columns: minmax(0, 1fr); min-width: 0; }
+  /* The 44 px touch height comes from padding, so the name stays level with its value. */
+  .app-shell .constants-details summary { min-height: 0; padding-block: 10px; }
+
+  /* Match history: filters fold behind a button, pagination on one row. */
+  .statistics-history-toolbar { display: block; }
+  .statistics-history-toolbar > .mobile-filter-toggle { margin-top: 0; }
+  .statistics-history-toolbar .statistics-filter-grid { display: none; margin-top: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .statistics-history-toolbar .statistics-filter-grid.expanded { display: grid; }
+  .statistics-history-toolbar .statistics-filter-field:nth-child(3) { grid-column: 1 / -1; }
+  .statistics-pagination { flex-direction: row; justify-content: space-between; gap: 8px; margin-block: 12px; }
+  .statistics-pagination .secondary-button { flex: 0 1 auto; padding-inline: 12px; }
+  .statistics-mmr-axis-title { display: none; }
+
+  /* Another player's statistics: no double margins, no title repeated under the dialog's own title. */
+  .statistics-player-dialog.public-player-dialog { width: calc(100vw - 16px); padding: 12px; }
+  .public-player-dialog .statistics-page { width: 100%; }
+  .public-player-dialog .statistics-header h1 { display: none; }
+  .statistics-player-banner strong { overflow-wrap: break-word; }
+  .statistics-player-header h2 { font-size: 1.25rem; }
+
+  /* Leaderboard: one card per player (rank, nickname, MMR, build, streaks) instead of a ten-column table cut off
+     after the nickname; the ranks tab becomes a floating button instead of a 72 px strip on the right. */
+  .community-page.leaderboard-page { padding: 16px max(12px, env(safe-area-inset-right)) calc(88px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }
+  .leaderboard-controls { gap: 8px; margin: 0 0 16px; }
+  .leaderboard-controls > label { flex: 1 1 100%; }
+  .leaderboard-controls .leaderboard-refresh { margin: 0; padding: 0; }
+  .leaderboard-page .community-table-scroll { overflow: visible; border: 0; }
+  .leaderboard-page .community-table-scroll :is(table, thead, tbody) { display: block; }
+  .leaderboard-page .community-table-scroll thead { background: none; }
+  .leaderboard-page .community-table-scroll thead tr { display: flex; justify-content: space-between; align-items: center; padding: 0 12px 8px; }
+  .leaderboard-page .community-table-scroll thead th { display: none; padding: 0; border: 0; color: var(--muted); font-size: .8125rem; }
+  .leaderboard-page .community-table-scroll thead th:is(:nth-child(3), :nth-child(5)) { display: block; }
+  .leaderboard-page .community-table-scroll tbody { display: grid; gap: 8px; }
+  .leaderboard-page .community-table-scroll tbody tr { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px; border: 1px solid #343b40; border-radius: 10px; background: #121619; }
+  .leaderboard-page .community-table-scroll tbody tr:nth-child(even) { background: #151a1d; }
+  .leaderboard-page .community-table-scroll tbody :is(td, th) { padding: 0; border: 0; }
+  .leaderboard-page tbody > tr > :nth-child(1) { order: 1; min-width: 24px; font-weight: 800; font-variant-numeric: tabular-nums; text-align: center; }
+  .leaderboard-page tbody > tr > :nth-child(2) { order: 2; }
+  .leaderboard-page tbody > tr > :nth-child(3) { order: 3; flex: 1 1 0; min-width: 0; }
+  .leaderboard-page tbody > tr > :nth-child(5) { order: 4; font-size: 1.25rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .leaderboard-page tbody > tr > :nth-child(5)::after { content: " MMR"; color: var(--muted); font-size: .75rem; font-weight: 600; }
+  .leaderboard-page tbody > tr > :nth-child(4) { order: 5; flex: 1 1 calc(100% - 54px); min-width: 0; }
+  .leaderboard-page tbody > tr > :nth-child(10) { order: 6; flex: 0 0 44px; }
+  .leaderboard-page tbody > tr > :is(:nth-child(6), :nth-child(7), :nth-child(8), :nth-child(9)) { order: 7; display: grid; flex: 1 1 0; gap: 2px; min-width: 0; font-variant-numeric: tabular-nums; text-align: center; }
+  .leaderboard-page tbody > tr > :is(:nth-child(6), :nth-child(7), :nth-child(8), :nth-child(9))::before { color: var(--muted); font-size: .75rem; font-weight: 600; }
+  .leaderboard-page tbody > tr > :nth-child(6)::before { content: "Série MMR"; }
+  .leaderboard-page tbody > tr > :nth-child(7)::before { content: "Série V/D"; }
+  .leaderboard-page tbody > tr > :nth-child(8)::before { content: "Victoires"; }
+  .leaderboard-page tbody > tr > :nth-child(9)::before { content: "Défaites"; }
+  .leaderboard-identity { gap: 8px; }
+  .leaderboard-portrait { width: 34px; height: 42px; }
+  .leaderboard-nickname { width: auto; min-width: 0; }
+  .leaderboard-build { min-height: 0; gap: 6px; }
+  .leaderboard-build button { width: 44px; height: 44px; }
+  .app-shell .mmr-help-button { width: 32px; height: 32px; min-height: 32px; }
+  .leaderboard-ranks-tab { top: auto !important; right: max(12px, env(safe-area-inset-right)) !important; bottom: max(16px, env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 8px; padding: 6px 16px 6px 8px; border-right: 1px solid color-mix(in srgb, var(--rank-color), #2a343b 55%); border-radius: 999px; transform: none; }
+  .leaderboard-ranks-tab .mmr-rank-icon { width: 36px; height: 36px; flex-basis: 36px; }
+  .leaderboard-ranks-tab > span:last-child { writing-mode: horizontal-tb; transform: none; font-size: .8125rem; }
+  .leaderboard-ranks > header button { width: 44px; height: 44px; flex-basis: 44px; }
+}
+
+@media (max-width: 599px) {
+  /* Perks: the add button sits on the right of the card instead of below it — twice as many perks per screen. */
+  .workspace-catalog-panel .perk-card { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto; align-items: center; }
+  .workspace-catalog-panel .perk-card-details { min-height: 92px; padding: 10px 0 10px 10px; }
+  .workspace-catalog-panel .perk-toggle-button { width: 96px; margin: 0 10px 0 0; padding: 4px 8px; line-height: 1.25; white-space: normal; }
+
+  /* Constants: each row becomes a line "name — value" with its source and reliability under it. */
+  .constants-table { min-width: 0; }
+  .constants-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .constants-table :is(tbody, tr) { display: block; }
+  .constants-table tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 4px 14px 12px; border-bottom: 1px solid #292f34; }
+  .constants-table tbody tr:last-child { border-bottom: 0; }
+  .constants-table tbody td { display: block; width: auto; padding: 0; border: 0; }
+  .constants-table tbody td:first-child { grid-column: 1; grid-row: 1; width: auto; font-size: .9375rem; }
+  .constants-table tbody td.constants-value { padding-top: 10px; }
+  .constants-table tbody td.constants-value { grid-column: 2; grid-row: 1; font-size: .9375rem; }
+  .constants-table tbody td:nth-child(3) { grid-column: 1; grid-row: 2; text-align: left; }
+  .constants-table tbody td:nth-child(3) .constants-origin { margin: 0 4px 0 0; font-size: .75rem; }
+  .constants-table tbody td:nth-child(4) { grid-column: 2; grid-row: 2; }
+  .constants-meta { font-size: .875rem; }
+  .constants-flag { font-size: .75rem; }
+
+  /* Sign-in and Behaviour association: one card margin instead of two nested ones. */
+  .account-page { padding: 1rem .75rem; }
+  .account-card { padding: 1.25rem; }
+  .account-card .eyebrow, .account-card .text-button { font-size: .875rem; }
+  .behaviour-gate .statistics-connection { padding: 1rem .875rem; }
+  .behaviour-gate summary { padding-block: 11px; }
+  .behaviour-code-steps { padding-left: 1.25rem; }
+}
