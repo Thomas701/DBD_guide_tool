@@ -28,6 +28,11 @@ begin
   lease := (jobs->0->>'lease')::uuid;
   assert jsonb_array_length(public.claim_remote_statistics(null)) = 1, 'A claimed player cannot be claimed twice';
   assert jsonb_array_length(public.claim_remote_statistics(null)) = 0;
+  begin
+    perform public.register_remote_statistics(current_setting('test.alice_collector'),
+      session || '{"authToken":{"token":"newer-access","expirationDate":2000000002000}}',repeat('a',64),'Europe/Paris');
+    raise exception 'An active lease must reject registration without retrying the transaction';
+  exception when sqlstate 'PT409' then null; end;
   perform public.save_remote_statistics_session('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',lease,
     session || '{"authToken":{"token":"renewed-access","expirationDate":2000000001000}}');
   perform public.finish_remote_statistics('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',lease,null,'[]','success','Remote synchronization successful');

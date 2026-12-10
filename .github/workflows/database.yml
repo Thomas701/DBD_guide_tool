@@ -1,4 +1,4 @@
-name: VÃ©rifier la base Supabase
+name: Vérifier la base Supabase
 on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
@@ -20,7 +20,7 @@ jobs:
           --health-retries 10
     steps:
       - uses: actions/checkout@v7
-      - name: VÃ©rifier les accÃ¨s, les conflits et la rÃ©vocation des collecteurs
+      - name: Vérifier les accès, les conflits et la révocation des collecteurs
         env:
           PGPASSWORD: dbd_test
         run: |
@@ -37,6 +37,7 @@ jobs:
             -f supabase/migrations/202611240001_admin_mmr.sql \
             -f supabase/migrations/202611260001_terrifier_perk_names.sql \
             -f supabase/migrations/202611260002_mmr_survivor_outcomes.sql \
+            -f supabase/migrations/202611270001_non_retryable_conflicts.sql \
             -f supabase/migrations/202611280001_leaderboard_streaks.sql \
             -f supabase/migrations/202611280002_leaderboard_favorites.sql \
             -f supabase/migrations/202611290001_survivor_performance_mmr.sql \

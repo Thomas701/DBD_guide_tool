@@ -16,7 +16,9 @@ do $$ begin
   begin
     perform public.save_workspace('{"dbd-build-tool.builds":"Ancien appareil"}', 1);
     raise exception 'Stale writes must fail';
-  exception when serialization_failure then null; end;
+  exception when sqlstate 'PT409' then null; end;
+  assert (select revision from public.user_workspaces) = 2, 'A conflict must preserve the remote revision';
+  assert (select data->>'dbd-build-tool.builds' from public.user_workspaces) = 'Alice modifié';
   begin
     perform public.save_workspace('{"supabase.auth.token":"secret"}', 2);
     raise exception 'Unknown workspace keys must fail';
