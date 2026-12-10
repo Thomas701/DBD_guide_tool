@@ -1,4 +1,4 @@
-import { useRef, useState, type DragEvent } from "react";
+import { useRef, useState, type DragEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { killerPortraitUrl, perkIconUrl } from "../../app/assets.js";
 import { categoryLabels, difficultyLabels, sizeLabels } from "../../app/labels.js";
 import { RichDescription } from "../../components/RichDescription.js";
@@ -8,6 +8,7 @@ import { PERK_TIER_REVIEW } from "../../data/perk-tiers.js";
 import type { Killer } from "../../domain/killer.js";
 import { killerPowerDescription } from "../../services/killer-powers.js";
 import { TIER_PLACEMENTS as PLACEMENTS, type PerkTierEntry, type TierOverrides, type TierPlacement } from "../../services/tier-list.js";
+import { useTouchDrag, type TouchDragItem } from "./touch-drag.js";
 
 type TierKind = "killers" | "killer-perks" | "survivor-perks";
 const TABS: { kind: TierKind; label: string; title: string }[] = [
@@ -53,8 +54,13 @@ export function TierListView({ killers, survivors, perkTierList, descriptionOver
     } catch (error) { setMessage(`Déplacement impossible : ${error instanceof Error ? error.message : "enregistrement indisponible"}`); }
   }
 
+  const touchDrag = useTouchDrag(!readOnly, {
+    onOver: (x, y) => setDropTier(tierAt(x, y)),
+    onDrop: (id, point) => { const tier = point && tierAt(point.x, point.y); setDropTier(null); if (tier) move(id, tier); }
+  });
+
   function startDrag(event: DragEvent<HTMLButtonElement>, id: string): void {
-    if (readOnly) { event.preventDefault(); return; }
+    if (readOnly || touchDrag.pressing()) { event.preventDefault(); return; }
     dragged.current = { kind, id };
     event.dataTransfer.effectAllowed = "move";
     event.dataTransfer.setData("application/x-dbd-tier-entry", id);
@@ -74,7 +80,7 @@ export function TierListView({ killers, survivors, perkTierList, descriptionOver
         } catch (cause) { setMessage(cause instanceof Error ? cause.message : "Reset impossible."); }
       }}>Reset</button>
     </aside>
-    <section className="tier-list-board" aria-label={title}>
+    <section className="tier-list-board" aria-label={title} ref={touchDrag.containerRef}>
       {PLACEMENTS.map((tier) => {
         const rankedKillers = kind === "killers" ? killers.filter(candidate => (placements.killers[candidate.id] ?? candidate.tier) === tier) : [];
         const rankedPerks = kind === "killers" ? [] : ranked.filter(candidate => (placements.perks[candidate.perk.id] ?? candidate.tier) === tier);
@@ -85,8 +91,12 @@ export function TierListView({ killers, survivors, perkTierList, descriptionOver
           onDrop={(event) => { event.preventDefault(); const source = dragged.current; if (source?.kind === kind) move(source.id, tier); endDrag(); }}>
           <header><strong>{tierLabel(tier)}</strong><small>{count} {kind === "killers" ? `tueur${count > 1 ? "s" : ""}` : `perk${count > 1 ? "s" : ""}`}</small></header>
           <div className="tier-list-killers" role="list">
-            {rankedKillers.map((candidate) => <TierCard key={candidate.id} name={candidate.name.fr ?? candidate.name.en ?? candidate.id} image={killerPortraitUrl(candidate)} selected={selectedId === candidate.id} onSelect={() => setSelectedId(candidate.id)} onDragStart={(event) => startDrag(event, candidate.id)} onDragEnd={endDrag} />)}
-            {rankedPerks.map((candidate) => <TierCard key={candidate.perk.id} name={candidate.name} image={perkIconUrl(candidate.perk)} perk selected={selectedId === candidate.perk.id} onSelect={() => setSelectedId(candidate.perk.id)} onDragStart={(event) => startDrag(event, candidate.perk.id)} onDragEnd={endDrag} />)}
+            {[...rankedKillers.map((candidate): TouchDragItem => ({ id: candidate.id, name: candidate.name.fr ?? candidate.name.en ?? candidate.id, image: killerPortraitUrl(candidate), perk: false })),
+              ...rankedPerks.map((candidate): TouchDragItem => ({ id: candidate.perk.id, name: candidate.name, image: perkIconUrl(candidate.perk), perk: true }))].map((item) =>
+              <TierCard key={item.id} item={item} selected={selectedId === item.id} dragging={touchDrag.ghost?.id === item.id}
+                onSelect={() => { if (!touchDrag.consumeClick()) setSelectedId(item.id); }}
+                onDragStart={(event) => startDrag(event, item.id)} onDragEnd={endDrag}
+                onPointerDown={(event) => touchDrag.start(event, item)} onContextMenu={(event) => { if (touchDrag.pressing()) event.preventDefault(); }} />)}
           </div>
         </section>;
       })}
@@ -107,13 +117,28 @@ export function TierListView({ killers, survivors, perkTierList, descriptionOver
         <h3>Évaluation</h3><p>{entry.customized ? `Votre classement : ${tierLabel(entry.tier)}. Proposition initiale : ${entry.baseTier ?? "à évaluer"}.` : `Tier proposé : ${entry.tier}.`}</p>{entry.reason && <p>{entry.reason}</p>}
       </>}
     </aside></ResponsiveInspector>}
+    {touchDrag.ghost && <div ref={touchDrag.ghostRef} className={`tier-list-drag-ghost${touchDrag.ghost.perk ? " perk" : ""}`} style={{ left: touchDrag.ghost.x, top: touchDrag.ghost.y }} aria-hidden="true">
+      <TierCardContent item={touchDrag.ghost} />
+    </div>}
   </main>;
 }
 
-function TierCard({ name, image, perk = false, selected, onSelect, onDragStart, onDragEnd }: {
-  name: string; image: string | null; perk?: boolean; selected: boolean;
+function tierAt(x: number, y: number): TierPlacement | null {
+  const tier = document.elementFromPoint(x, y)?.closest<HTMLElement>(".tier-list-row")?.dataset.tier;
+  return PLACEMENTS.find(candidate => candidate === tier) ?? null;
+}
+
+function TierCard({ item, selected, dragging, onSelect, onDragStart, onDragEnd, onPointerDown, onContextMenu }: {
+  item: TouchDragItem; selected: boolean; dragging: boolean;
   onSelect: () => void; onDragStart: (event: DragEvent<HTMLButtonElement>) => void; onDragEnd: () => void;
+  onPointerDown: (event: ReactPointerEvent<HTMLButtonElement>) => void; onContextMenu: (event: ReactMouseEvent<HTMLButtonElement>) => void;
 }) {
-  const content = image ? <img src={image} alt="" loading="lazy" draggable={false} /> : <span>{name}</span>;
-  return <article className={`tier-list-killer${perk ? " tier-list-perk" : ""}${selected ? " selected" : ""}`} role="listitem" title={name} data-name={name}><button type="button" draggable onClick={onSelect} onDragStart={onDragStart} onDragEnd={onDragEnd} aria-label={`Détails de ${name}`} aria-pressed={selected}>{perk ? <span className="tier-list-perk-icon">{content}</span> : content}</button></article>;
+  return <article className={`tier-list-killer${item.perk ? " tier-list-perk" : ""}${selected ? " selected" : ""}${dragging ? " dragging" : ""}`} role="listitem" title={item.name} data-name={item.name}>
+    <button type="button" draggable onClick={onSelect} onDragStart={onDragStart} onDragEnd={onDragEnd} onPointerDown={onPointerDown} onContextMenu={onContextMenu} aria-label={`Détails de ${item.name}`} aria-pressed={selected}><TierCardContent item={item} /></button>
+  </article>;
+}
+
+function TierCardContent({ item }: { item: TouchDragItem }) {
+  const content = item.image ? <img src={item.image} alt="" loading="lazy" draggable={false} /> : <span>{item.name}</span>;
+  return item.perk ? <span className="tier-list-perk-icon">{content}</span> : content;
 }

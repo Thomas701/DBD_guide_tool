@@ -3025,6 +3025,13 @@ button.statistics-loadout-icon:is(:hover, :focus-visible) img { filter: brightne
 .tier-list-page:not([data-kind="killers"]) .tier-list-killer { flex: 0 0 64px; width: 64px; height: 64px; }
 .tier-list-killer > button { display: grid; width: 100%; height: 100%; padding: 0; place-items: center; border: 1px solid transparent; color: inherit; background: transparent; cursor: grab; }
 .tier-list-killer > button:active { cursor: grabbing; }
+/* A long press lifts the entry (touch-drag.ts): no phone callout, image menu nor text selection over it. */
+.tier-list-killer > button { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+.tier-list-killer.dragging { opacity: .3; }
+.tier-list-drag-ghost { position: fixed; z-index: 1000; display: grid; width: 64px; height: 64px; place-items: center; pointer-events: none; transform: translate(-50%, -80%) scale(1.2); filter: drop-shadow(0 10px 14px rgb(0 0 0 / 65%)); }
+.tier-list-drag-ghost img { width: 100%; height: 100%; object-fit: contain; object-position: center bottom; }
+.tier-list-drag-ghost.perk img { object-fit: cover; }
+.tier-list-drag-ghost > span:not(.tier-list-perk-icon) { padding: 4px; border: 1px solid var(--accent-bright); background: #111518; color: #f2f3f4; font-size: .7rem; text-align: center; }
 .tier-list-killer.selected > button, .tier-list-killer > button:focus-visible { border-color: var(--accent-bright); outline: 1px solid var(--accent-bright); outline-offset: -1px; }
 .tier-list-sidebar > p, .tier-list-method { color: #9ba5ab; font-size: 0.67rem; line-height: 1.5; }
 .tier-list-method summary { cursor: pointer; }

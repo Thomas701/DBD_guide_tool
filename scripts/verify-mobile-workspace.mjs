@@ -88,6 +88,52 @@ try {
   await tierDialog.getByRole("combobox", { name: "Tier de la sélection", exact: true }).selectOption("D");
   await tierDialog.getByRole("button", { name: "Fermer les détails", exact: true }).click();
   assert.equal(await page.locator('.tier-list-row[data-tier="D"]').getByRole("button", { name: "Détails de le piégeur", exact: true }).count(), 1);
+  // Real touch input: a swipe still scrolls, a long press lifts the entry, the finger carries it (scrolling near the
+  // top edge) and drops it on the row under it.
+  const touch = await context.newCDPSession(page);
+  const finger = (type, x, y) => touch.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
+  const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+  const trapper = page.locator('.tier-list-row[data-tier="D"]').getByRole("button", { name: "Détails de le piégeur", exact: true });
+  await trapper.scrollIntoViewIfNeeded();
+  let box = await trapper.boundingBox();
+  const scrolledBefore = await page.evaluate(() => scrollY);
+  await finger("touchStart", box.x + box.width / 2, box.y + box.height / 2);
+  for (let step = 1; step <= 6; step++) { await finger("touchMove", box.x + box.width / 2, box.y + box.height / 2 + step * 25); await pause(16); }
+  await finger("touchEnd");
+  await pause(300);
+  assert.notEqual(await page.evaluate(() => scrollY), scrolledBefore, "A quick swipe over an entry scrolls the page");
+  assert.equal(await page.locator(".tier-list-drag-ghost").count(), 0);
+  await trapper.scrollIntoViewIfNeeded();
+  box = await trapper.boundingBox();
+  let point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  await finger("touchStart", point.x, point.y);
+  await pause(500);
+  await page.locator(".tier-list-drag-ghost").waitFor();
+  const target = page.locator('.tier-list-row[data-tier="S+"] .tier-list-killers');
+  const liftedAt = await page.evaluate(() => scrollY);
+  assert.ok((await target.boundingBox()).y + 20 < 0, "S+ starts above the screen: the drag has to scroll to it");
+  for (let attempt = 0; attempt < 200; attempt++) {
+    const row = await target.boundingBox();
+    const viewport = page.viewportSize();
+    const ready = row.y > 90 && row.y + row.height < viewport.height - 90;
+    const goal = ready ? { x: row.x + row.width / 2, y: row.y + row.height / 2 } : { x: point.x, y: 20 };
+    point = { x: point.x + Math.sign(goal.x - point.x) * Math.min(20, Math.abs(goal.x - point.x)), y: point.y + Math.sign(goal.y - point.y) * Math.min(20, Math.abs(goal.y - point.y)) };
+    await finger("touchMove", point.x, point.y);
+    await pause(16);
+    if (ready && Math.abs(goal.x - point.x) < 1 && Math.abs(goal.y - point.y) < 1) break;
+  }
+  await page.locator('.tier-list-row[data-tier="S+"].drop-target').waitFor();
+  assert.ok(await page.evaluate(() => scrollY) < liftedAt, "Holding an entry near the top scrolls up");
+  if (process.env.DBD_MOBILE_SCREENSHOTS) await page.screenshot({ path: ".tmp-mobile-final-TierDrag.png" });
+  await finger("touchEnd");
+  await page.locator('.tier-list-row[data-tier="S+"]').getByRole("button", { name: "Détails de le piégeur", exact: true }).waitFor();
+  assert.equal(await page.locator(".tier-list-drag-ghost, .tier-list-row.drop-target, .tier-list-killer.dragging").count(), 0);
+  assert.equal(await tierDialog.count(), 0, "Dropping an entry does not open its details");
+  await page.locator('.tier-list-row[data-tier="S+"]').getByRole("button", { name: "Détails de le piégeur", exact: true }).tap();
+  await tierDialog.waitFor();
+  assert.equal(await tierDialog.getByRole("combobox", { name: "Tier de la sélection", exact: true }).inputValue(), "S+");
+  await tierDialog.getByRole("button", { name: "Fermer les détails", exact: true }).click();
+  await touch.detach();
 
   for (const width of [320, 390, 430, 768, 900]) {
     await page.setViewportSize({ width, height: 844 });
