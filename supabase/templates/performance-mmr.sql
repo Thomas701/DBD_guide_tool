@@ -105,6 +105,9 @@ declare
   levels jsonb := '{}'; emblem_name text; action_count integer; canceled boolean; anomalies jsonb := '[]'; vals jsonb;
   -- Same rule as survivorDisconnected(): leaving is rated as a death whose missing emblems count as "None".
   disconnected boolean := coalesce(entry->>'resultLabel' ~* 'disconnect|déconnect',false);
+  -- Same rule as matchNotPlayed(): a match lasting 0:00 (killer gone during loading) does not count, unless the
+  -- survivor disconnected. A killer who leaves later changes nothing: the match is rated as Behaviour records it.
+  not_played boolean := not disconnected and coalesce(entry->>'durationLabel' ~ '^\s*0+:0+(:0+)?\s*$',false);
 begin
   expected_peers := case when entry->>'queueLabel'='2v8' then 7 else 3 end;
   select count(*),count(public.survivor_mmr_escape(p->>'resultLabel')),coalesce(sum(public.survivor_mmr_escape(p->>'resultLabel')),0)
@@ -120,8 +123,8 @@ begin
   action_count := (case when levels->>'Lightbringer' is not null then 1 else 0 end)+(case when levels->>'Benevolent' is not null then 1 else 0 end)+(case when levels->>'Evader' is not null then 1 else 0 end);
   canceled := coalesce(entry->>'resultLabel' ~* 'cancelled|canceled|annul',false);
   return public.mmr_performance(config,vals,levels,rating,streak_before,
-    action_count >= (config->>'minimumActionEmblems')::integer and not canceled,anomalies,
-    case when canceled then 'Partie annulée' else 'Données insuffisantes : calcul suspendu' end);
+    action_count >= (config->>'minimumActionEmblems')::integer and not canceled and not not_played,anomalies,
+    case when canceled then 'Partie annulée' when not_played then 'Partie non jouée (0:00, tueur parti au chargement) : MMR inchangé' else 'Données insuffisantes : calcul suspendu' end);
 end;
 $$;
 

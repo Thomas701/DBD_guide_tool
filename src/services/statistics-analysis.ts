@@ -62,6 +62,11 @@ export function durationSeconds(value: string | null | undefined): number | null
   return parts.reduce((total, part) => total * 60 + Number(part), 0);
 }
 
+/** A killer who leaves the match keeps 0:00 as time in match (and a score of 0) in Behaviour's history. */
+export function killerLeftMatch(player: { role: string; resultLabel: string | null; survivalTimeLabel?: string | null | undefined }): boolean {
+  return player.role === "killer" && (durationSeconds(player.survivalTimeLabel) === 0 || /disconnect|surrender|abandon/i.test(player.resultLabel ?? ""));
+}
+
 export function matchOutcome(value: string | null): Outcome {
   if (!value) return "unknown";
   if (/disconnect/i.test(value)) return "disconnected";
@@ -120,8 +125,7 @@ export function analyzeMatches(entries: readonly MatchHistoryEntry[]): AnalyzedM
   let previousEnd: number | null = null;
   let sessionIndex = 0;
   return sorted.map(rawEntry => {
-    const killerLeft = [rawEntry, ...rawEntry.participants].some(player => player.role === "killer" &&
-      (durationSeconds(player.survivalTimeLabel) === 0 || /disconnect|surrender|abandon/i.test(player.resultLabel ?? "")));
+    const killerLeft = [rawEntry, ...rawEntry.participants].some(killerLeftMatch);
     const survivalLabel = (player: { role: string; resultLabel: string | null; survivalTimeLabel?: string | null | undefined }) => {
       // An escaped survivor still present when the killer leaves survived until the match ended.
       if (killerLeft && player.role === "survivor" && matchOutcome(player.resultLabel) === "escaped" &&

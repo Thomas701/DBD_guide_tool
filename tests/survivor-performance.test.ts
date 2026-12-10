@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { calculateMmrHistory } from "../src/services/statistics-mmr.js";
 import { emblemSignal, EMBLEM_WIN_VALUES } from "../src/services/performance-mmr.js";
-import { calculateSurvivorMmr, expectedSurvivorPerformance, survivorEmblem, SURVIVOR_MMR_CONFIG as config } from "../src/services/survivor-mmr.js";
+import { calculateSurvivorMmr, expectedSurvivorPerformance, NOT_PLAYED_REASON, survivorEmblem, SURVIVOR_MMR_CONFIG as config } from "../src/services/survivor-mmr.js";
 import { performanceMatch } from "./fixtures/survivor-mmr.js";
 
 test("les emblèmes suivent les paliers du jeu, Inébranlable utilisant le barème renforcé", () => {
@@ -116,6 +116,42 @@ test("une déconnexion compte comme une mort aux emblèmes « Aucun » : quitter
   // Before v4 a disconnection without emblems froze the rating.
   const history = calculateMmrHistory([left]);
   assert.equal(history[0]!.after, 589);
+});
+
+test("tueur parti : 0:00 ne compte pas ; plus tard, la partie compte telle que Behaviour l'enregistre", () => {
+  const killer = (survivalTimeLabel: string | null, resultLabel: string | null = "The Entity Hungers...") =>
+    ({ name: "The Unknown", role: "killer" as const, score: 0, imageUrl: null, valueLabel: null, survivalTimeLabel, resultLabel });
+  const unknown = (name: string) => ({ name, role: "survivor" as const, score: 0, imageUrl: null, valueLabel: null, survivalTimeLabel: "0:00", resultLabel: null });
+  // Real case: the killer leaves during loading, Behaviour shows a 0:00 match without results, only emblems.
+  const notPlayed = { ...performanceMatch("killer-left-at-load"), resultLabel: null, score: 0, durationLabel: "0:00", emblemIconUrls: [],
+    emblemIconLabels: ["Lightbringer - Silver", "Benevolent - Silver", "Evader - Bronze", "Unbroken - Silver"],
+    participants: [unknown("Zarina"), unknown("Meg"), killer("0:00")] };
+  const voided = calculateSurvivorMmr(notPlayed, 787);
+  assert.equal(voided.delta, 0);
+  assert.equal(voided.performance.finalScore, null);
+  assert.equal(voided.performance.reliability, "insufficient");
+  assert.equal(voided.reason, NOT_PLAYED_REASON);
+  assert.ok(voided.performance.anomalies.includes(NOT_PLAYED_REASON));
+  // v5 voided it too; v4 rated these emblems: −5 at 787 MMR, as in the reported match.
+  assert.equal(calculateSurvivorMmr({ ...notPlayed, durationLabel: "9:12" }, 787).delta, -5);
+  assert.equal(calculateSurvivorMmr({ ...notPlayed, participants: [] }, 787).delta, 0, "a 0:00 match never counts");
+  // Lights Out case: teammates shown as sacrificed at 0:00.
+  assert.equal(calculateSurvivorMmr({ ...notPlayed, queueLabel: "Lights Out", participants: performanceMatch("lo", 4, false, false).participants }, 600).delta, 0);
+  // The killer leaves mid-match: survivors still alive are shown as escaped and gain as for a real escape.
+  const midMatch = { ...performanceMatch("killer-left", 3, true), durationLabel: "8:37", participants: [...performanceMatch().participants, killer("0:00")] };
+  const present = { ...midMatch, participants: [...midMatch.participants.slice(0, 3), killer("8:37")] };
+  assert.ok(calculateSurvivorMmr(midMatch, 600).delta > 0);
+  assert.equal(calculateSurvivorMmr(midMatch, 600).delta, calculateSurvivorMmr(present, 600).delta);
+  // The killer leaves at the very end: survivors already sacrificed really lost.
+  const sacrificed = { ...midMatch, resultLabel: "Sacrificed", emblemIconUrls: [], emblemIconLabels: ["Lightbringer - Silver", "Benevolent - Bronze", "Evader - Silver", "Unbroken - Bronze"] };
+  assert.ok(calculateSurvivorMmr(sacrificed, 600).delta < 0);
+  // A survivor who disconnected keeps the v4 penalty, even in a 0:00 match.
+  const leftFirst = { ...midMatch, resultLabel: "Disconnected", score: 0, emblemIconUrls: [] };
+  assert.equal(calculateSurvivorMmr(leftFirst, 600).delta, -11);
+  assert.equal(calculateSurvivorMmr({ ...leftFirst, durationLabel: "0:00" }, 600).delta, -11);
+  // A match that was not played keeps the rating.
+  const history = calculateMmrHistory([performanceMatch("a"), { ...notPlayed, playedAt: "2026-01-02T00:00:00.000Z" }]);
+  assert.equal(history[1]!.before, history[1]!.after);
 });
 
 test("annulation sans variation, plancher sans MMR négatif, plafond respecté", () => {

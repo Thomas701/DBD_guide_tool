@@ -45,6 +45,8 @@ jobs:
             -f supabase/migrations/202612010001_performance_mmr_v3.sql \
             -f supabase/migrations/202612040001_account_last_seen.sql \
             -f supabase/migrations/202612060001_performance_mmr_v4.sql \
+            -f supabase/migrations/202612100001_performance_mmr_v5.sql \
+            -f supabase/migrations/202612100002_performance_mmr_v6.sql \
             -f tests/database/survivor-popularity.sql \
             -f tests/database/survivor-mmr.sql \
             -f tests/database/accounts.sql \

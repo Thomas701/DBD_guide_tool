@@ -4,7 +4,13 @@ do $$ declare m jsonb; p jsonb; k jsonb; begin
   p:=public.survivor_mmr_performance(m,600,0);
   assert (p->>'delta')::int=10;
   assert (p->'performance'->>'finalScore')::float8=80;
-  assert p->'performance'->>'version'='survivor-performance-v4';
+  assert p->'performance'->>'version'='survivor-performance-v6';
+  -- v6: only a match lasting 0:00 (killer gone during loading) is void; a killer leaving later changes nothing.
+  assert (public.survivor_mmr_performance(jsonb_set(m,'{durationLabel}','"0:00"'),600,0)->>'delta')::int=0,'Match lasting 0:00';
+  assert public.survivor_mmr_performance(jsonb_set(m,'{durationLabel}','"0:00"'),600,0)->'performance'->'anomalies' ? 'Partie non jouée (0:00, tueur parti au chargement) : MMR inchangé';
+  assert (public.survivor_mmr_performance(jsonb_set(jsonb_set(m,'{durationLabel}','"12:00"'),'{participants,3}','{"role":"killer","survivalTimeLabel":"0:00","resultLabel":"Brutal Killer"}'),600,0)->>'delta')::int=10,'Killer leaving mid-match: rated as recorded';
+  assert (public.survivor_mmr_performance(jsonb_set(m,'{participants,3}','{"role":"killer","resultLabel":"Disconnected"}'),600,0)->>'delta')::int=10,'Killer disconnection label alone changes nothing';
+  assert (public.survivor_mmr_performance(jsonb_set(jsonb_set(jsonb_set(m,'{durationLabel}','"0:00"'),'{resultLabel}','"Disconnected"'),'{emblemIconLabels}','[]'),600,0)->>'delta')::int=-11,'A disconnected survivor keeps the penalty';
   -- A disconnection is a death whose missing emblems count as "None" (v3 froze the rating).
   assert (public.survivor_mmr_performance(jsonb_set(jsonb_set(m,'{resultLabel}','"Disconnected"'),'{emblemIconLabels}','[]'),600,0)->>'delta')::int=-11,'Disconnection must cost MMR';
   assert public.survivor_mmr_performance(jsonb_set(jsonb_set(m,'{resultLabel}','"Disconnected"'),'{emblemIconLabels}','[]'),600,0)->'performance'->'emblems'->'Unbroken'->>'level'='0';

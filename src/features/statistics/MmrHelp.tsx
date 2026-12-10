@@ -184,6 +184,7 @@ function SurvivorGuide() {
         <li>Il faut connaître au moins {survivorConfig.minimumCoverage * 100} % de la note et au moins {survivorConfig.minimumActionEmblems} des emblèmes d’action (objectifs, altruisme, poursuite). Sinon, le MMR ne change pas.</li>
         <li>Si une partie de la note manque (par exemple le résultat d’un coéquipier), le reste est recalculé sur 100 puis rapproché de 50 : le gain comme la perte sont atténués.</li>
         <li>Les parties annulées sont ignorées.</li>
+        <li>Une partie de 0:00 (tueur parti au chargement) n’a pas pu se jouer : ni gain ni perte, même avec des emblèmes affichés. Si le tueur part plus tard, la partie compte comme Behaviour l’enregistre : les survivants encore en vie sont notés échappés, ceux déjà sacrifiés ont perdu.</li>
       </ul>
     </Section>
     <Advice items={[

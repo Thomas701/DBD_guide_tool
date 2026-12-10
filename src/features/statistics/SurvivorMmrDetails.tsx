@@ -58,7 +58,7 @@ export function SurvivorMmrExplanation({ expanded = false }: { expanded?: boolea
     <dl>{config.criteria.map(key => <div key={key}><dt>{CRITERION_LABELS[key]}</dt><dd>{config.weights[key]} %</dd></div>)}</dl>
     <EmblemScaleExplanation high="Inébranlable (survie)" />
     <p>P = {config.criteria.map(key => `${config.weights[key]} % × ${CRITERION_LABELS[key]}`).join(" + ")}. Le résultat collectif est la proportion des autres survivants échappés. Les points de sang ne comptent plus : rien ne les relie au rating du jeu.</p>
-    <p>Il faut au moins {config.minimumCoverage * 100} % des pondérations et {config.minimumActionEmblems} emblèmes parmi objectifs, altruisme et poursuite ; sinon le MMR reste inchangé. Un abandon vaut une absence d’évasion ; une déconnexion compte comme une mort dont les emblèmes manquants sont notés « Aucun ». Les parties annulées sont exclues.</p>
+    <p>Il faut au moins {config.minimumCoverage * 100} % des pondérations et {config.minimumActionEmblems} emblèmes parmi objectifs, altruisme et poursuite ; sinon le MMR reste inchangé. Un abandon vaut une absence d’évasion ; une déconnexion compte comme une mort dont les emblèmes manquants sont notés « Aucun ». Les parties annulées sont exclues, comme celles de 0:00 (tueur parti au chargement). Si le tueur part plus tard, les survivants encore en vie sont notés échappés.</p>
     <CommonRules config={config} />
   </details>;
 }

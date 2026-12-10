@@ -1,4 +1,5 @@
 import type { MatchHistoryEntry } from "./statistics.js";
+import { durationSeconds } from "./statistics-analysis.js";
 import {
   emblemLevel, evaluatePerformance, expectedPerformance, type PerformanceEvaluation, type PerformanceSideConfig,
 } from "./performance-mmr.js";
@@ -9,14 +10,17 @@ export type PerformanceCriterion = "emblems" | "escape" | "team";
 export type SurvivorEmblem = "Lightbringer" | "Benevolent" | "Evader" | "Unbroken";
 
 /**
- * survivor-performance-v4: emblem signal aligned on the game's MMRScore steps (65 %), individual escape (20 %)
+ * survivor-performance-v6: emblem signal aligned on the game's MMRScore steps (65 %), individual escape (20 %)
  * and teammates' escapes (15 %). Bloodpoints are no longer used: nothing links them to the rating.
  * v4: a survivor who disconnects is rated as a death whose missing emblems count as "None", so leaving a lost
  * match can never cost less MMR than dying in it (v3 froze the rating for lack of emblems).
+ * v6: a match lasting 0:00 (the killer left during loading) could not be played and does not count. A killer who
+ * leaves later changes nothing: the match is rated as Behaviour records it, survivors still alive being shown as
+ * escaped and those already sacrificed as dead (v5 voided every match the killer left, free escapes included).
  */
 export const SURVIVOR_MMR_CONFIG = {
   side: "survivor",
-  version: "survivor-performance-v4",
+  version: "survivor-performance-v6",
   initialRating: 600,
   referenceRating: 600,
   performanceScale: 1200,
@@ -55,6 +59,13 @@ export function survivorDisconnected(label: string | null | undefined): boolean 
   return /disconnect|déconnect/i.test(label ?? "");
 }
 
+export const NOT_PLAYED_REASON = "Partie non jouée (0:00, tueur parti au chargement) : MMR inchangé";
+
+/** The match lasted 0:00: the killer left during loading and nobody could play. */
+export function matchNotPlayed(match: Pick<MatchHistoryEntry, "durationLabel">): boolean {
+  return durationSeconds(match.durationLabel) === 0;
+}
+
 /** Survivor emblem quality: 0 (None) to 4 (Iridescent), or null. */
 export function survivorEmblem(match: Pick<MatchHistoryEntry, "emblemIconUrls" | "emblemIconLabels">, name: SurvivorEmblem): number | null {
   return emblemLevel(match, "Survivor", name);
@@ -72,15 +83,17 @@ export function calculateSurvivorMmr(match: MatchHistoryEntry, rating: number, s
   if (team === null) anomalies.push("Résultats collectifs incomplets ou composition inattendue");
   const disconnected = survivorDisconnected(match.resultLabel);
   if (disconnected) anomalies.push("Déconnexion : comptée comme une mort, emblèmes manquants notés « Aucun »");
+  // A survivor who disconnected keeps the disconnection penalty.
+  const notPlayed = !disconnected && matchNotPlayed(match);
   const levels = Object.fromEntries((Object.keys(config.emblems) as SurvivorEmblem[]).map(name => [name, survivorEmblem(match, name) ?? (disconnected ? 0 : null)])) as Record<SurvivorEmblem, number | null>;
   const actionCount = ACTION_EMBLEMS.filter(name => levels[name] !== null).length;
   const canceled = /cancelled|canceled|annul/i.test(match.resultLabel ?? "");
   const { delta, performance } = evaluatePerformance({
     config, values: { escape: survivorEscape(match.resultLabel), team }, levels, rating, streakBefore,
-    reliableExtra: actionCount >= config.minimumActionEmblems && !canceled, anomalies,
-    insufficientReason: canceled ? "Partie annulée" : "Données insuffisantes : calcul suspendu",
+    reliableExtra: actionCount >= config.minimumActionEmblems && !canceled && !notPlayed, anomalies,
+    insufficientReason: canceled ? "Partie annulée" : notPlayed ? NOT_PLAYED_REASON : "Données insuffisantes : calcul suspendu",
   });
-  return { delta, reason: performance.finalScore === null ? "Données insuffisantes : MMR inchangé" : `Performance ${performance.finalScore.toFixed(1)}/100 · seuil ${(performance.expected * 100).toFixed(1)}/100`, performance };
+  return { delta, reason: notPlayed ? NOT_PLAYED_REASON : performance.finalScore === null ? "Données insuffisantes : MMR inchangé" : `Performance ${performance.finalScore.toFixed(1)}/100 · seuil ${(performance.expected * 100).toFixed(1)}/100`, performance };
 }
 
 export function expectedSurvivorPerformance(rating: number, config: SurvivorMmrConfig = SURVIVOR_MMR_CONFIG): number {

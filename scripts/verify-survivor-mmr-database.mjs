@@ -16,7 +16,15 @@ const killerMatch = (id, results, emblemLevel = null, at = "2026-02-01T00:00:00.
   emblemIconUrls: emblemLevel === null ? [] : ["Gatekeeper", "Devout", "Malicious", "Chaser"].map(name => `https://assets.live.bhvraccount.com/emblems/Emblem_Killer_${name}_${emblemLevel}.png`),
   participants: results.map((resultLabel, index) => ({ name: `S${index}`, role: "survivor", score: 10_000, imageUrl: null, valueLabel: null, survivalTimeLabel: null, resultLabel })),
 });
+const opponent = (survivalTimeLabel, resultLabel = "The Entity Hungers...") => ({ name: "The Unknown", role: "killer", score: 0, imageUrl: null, valueLabel: null, survivalTimeLabel, resultLabel });
+const withKiller = (id, survivalTimeLabel, ...args) => ({ ...performanceMatch(id, ...args), durationLabel: "8:37", participants: [...performanceMatch().participants, opponent(survivalTimeLabel)] });
 const cases = [performanceMatch("a", 4, false), performanceMatch("b", 0, true, false), ...Array.from({ length: 10 }, (_, i) => performanceMatch(`c${i}`)),
+  { ...performanceMatch("killer-left-at-load"), resultLabel: null, score: 0, durationLabel: "0:00", emblemIconUrls: [],
+    emblemIconLabels: ["Lightbringer - Silver", "Benevolent - Silver", "Evader - Bronze", "Unbroken - Silver"], participants: [opponent("0:00")] },
+  withKiller("killer-left", "0:00", 3), withKiller("killer-present", "8:37", 3),
+  { ...withKiller("killer-disconnected", null, 3), participants: [opponent(null, "Disconnected")] },
+  { ...withKiller("left-before-killer", "0:00", 0, false), resultLabel: "Disconnected", score: 0, emblemIconUrls: [] },
+  { ...performanceMatch("two-killers", 3), queueLabel: "2v8", durationLabel: "12:09", participants: [...Array.from({ length: 7 }, (_, i) => ({ ...performanceMatch().participants[0], name: `S${i}` })), opponent("0:00"), opponent("12:09")] },
   { ...performanceMatch("missing"), emblemIconUrls: [], resultLabel: null, participants: [] },
   { ...performanceMatch("partial"), participants: [], resultLabel: null },
   { ...performanceMatch("bp"), score: 100_000 },
