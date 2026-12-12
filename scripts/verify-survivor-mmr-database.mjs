@@ -17,6 +17,7 @@ const killerMatch = (id, results, emblemLevel = null, at = "2026-02-01T00:00:00.
   participants: results.map((resultLabel, index) => ({ name: `S${index}`, role: "survivor", score: 10_000, imageUrl: null, valueLabel: null, survivalTimeLabel: null, resultLabel })),
 });
 const opponent = (survivalTimeLabel, resultLabel = "The Entity Hungers...") => ({ name: "The Unknown", role: "killer", score: 0, imageUrl: null, valueLabel: null, survivalTimeLabel, resultLabel });
+const connectionLost = { name: "S3", role: "survivor", score: 0, imageUrl: null, valueLabel: null, survivalTimeLabel: "0:00", resultLabel: null };
 const withKiller = (id, survivalTimeLabel, ...args) => ({ ...performanceMatch(id, ...args), durationLabel: "8:37", participants: [...performanceMatch().participants, opponent(survivalTimeLabel)] });
 const cases = [performanceMatch("a", 4, false), performanceMatch("b", 0, true, false), ...Array.from({ length: 10 }, (_, i) => performanceMatch(`c${i}`)),
   { ...performanceMatch("killer-left-at-load"), resultLabel: null, score: 0, durationLabel: "0:00", emblemIconUrls: [],
@@ -40,6 +41,13 @@ const cases = [performanceMatch("a", 4, false), performanceMatch("b", 0, true, f
   killerMatch("k4", ["Sacrificed", null, "Escaped", "Escaped"], 2),
   killerMatch("k5", ["Sacrificed", "Escaped"]),
   killerMatch("k6", ["Sacrificed", "Sacrificed", "Escaped", "Escaped"]),
+  // A survivor whose connection dropped: no result and 0 points (counted as disconnected unless the match lasted 0:00).
+  { ...killerMatch("k7", ["Sacrificed", "Sacrificed", "Sacrificed", null], 2), durationLabel: "13:04", participants: [...killerMatch("x", ["Sacrificed", "Sacrificed", "Sacrificed"]).participants, connectionLost] },
+  { ...killerMatch("k8", ["Sacrificed", "Escaped", "Escaped", null], 0), durationLabel: "0:00", participants: [...killerMatch("x", ["Sacrificed", "Escaped", "Escaped"]).participants, connectionLost] },
+  killerMatch("k9", ["Escaped", "Escaped", "Escaped", "Disconnected"], 0),
+  { ...killerMatch("k10", ["Escaped", "Escaped", "Escaped", null], 1), participants: [...killerMatch("x", ["Escaped", "Escaped", "Escaped"]).participants, connectionLost] },
+  { ...performanceMatch("teammate-connection-lost", 2, false), participants: [...performanceMatch().participants.slice(0, 2), connectionLost] },
+  { ...performanceMatch("teammate-unknown", 2, false), participants: [...performanceMatch().participants.slice(0, 2), { ...connectionLost, score: 12_000 }] },
 ];
 const rows = [...(backup?.matches ?? []).filter(m => !m.deleted), ...cases.map(entry => ({ user_id: syntheticUser, match_id: entry.id, entry, deleted: false }))];
 const adjustments = new Map((backup?.statistics ?? []).map(s => [s.user_id, s.mmr_adjustments ?? {}]));

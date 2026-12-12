@@ -89,3 +89,11 @@ Les MMR ne sont pas stockés : ils sont rejoués depuis les parties archivées, 
 | `supabase/rollback-performance-mmr-v3.sql` | Retour aux fonctions v2, sauvegardées par la migration dans `mmr_migration_backups` |
 | `scripts/analyze-survivor-mmr.mjs` | Simulation sur un export de production |
 | `scripts/verify-survivor-mmr-database.mjs` | Parité TypeScript/PostgreSQL |
+
+## Survivant déconnecté (12 décembre 2026 : `survivor-performance-v7`, `killer-performance-v2`)
+
+- Behaviour marque une perte de connexion avec le statut `VE_Disconnected`. L'import ne lisait que `VE_ManuallyLeftMatch` : le survivant arrivait sans résultat, avec 0 point. Le statut est désormais importé comme `Disconnected`.
+- Les parties déjà archivées ne sont pas réimportées. Au calcul, un survivant sans résultat et avec 0 point compte donc comme déconnecté (`survivorResultLabel`, `public.mmr_survivor_result`), sauf dans une partie de 0:00 : quand le tueur part au chargement, tous les survivants y sont à 0 point.
+- **Tueur** : un survivant déconnecté compte comme éliminé, et une partie où un survivant s'est déconnecté ne peut plus faire perdre de MMR. Avec un survivant de moins à accrocher, poursuivre et sacrifier, les emblèmes baissent sans faute du tueur : une perte est ramenée à 0, un gain est conservé. Un abandon n'annule pas la perte.
+- **Survivant** : un coéquipier dans ce cas compte comme non échappé, au lieu d'un résultat collectif inconnu.
+- Migration `202612120001_performance_mmr_v7.sql`, retour arrière `supabase/rollback-performance-mmr-v7.sql`.

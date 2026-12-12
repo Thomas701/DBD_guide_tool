@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { DISCONNECTION_LOSS_CANCELED } from "../src/services/killer-mmr.js";
 import { calculateMmrHistory, isMvpMatch } from "../src/services/statistics-mmr.js";
 import type { MatchHistoryEntry, MatchHistoryParticipant } from "../src/services/statistics.js";
 
@@ -56,6 +57,36 @@ test("le MMR tueur attend les résultats manquants ; déconnexion et abandon com
   assert.equal(calculateMmrHistory([{ ...nurse, participants: [dead(), unknown, unknown, survivor(100)] }])[0]?.delta, 0);
   assert.equal(calculateMmrHistory([corrected])[0]?.delta, 8);
   assert.equal(calculateMmrHistory([{ ...nurse, participants: [dead(), dead(), dead()] }])[0]?.delta, 0, "un effectif incomplet n'est pas un 3/3");
+});
+
+test("un survivant déconnecté ne fait jamais perdre de MMR au tueur", () => {
+  // Real case: 3 sacrifices, the fourth survivor lost the connection. Behaviour sends VE_Disconnected, which was
+  // imported as no result: the survivor shows 0 points and 0:00, and v1 froze the rating of a Merciless Killer game.
+  const connectionLost: MatchHistoryParticipant = { ...survivor(0), survivalTimeLabel: "0:00", resultLabel: null };
+  const onryo = { ...match("onryo", "2026-12-12T03:55:00.000Z", "killer", "The Onryō", [dead(), dead(), dead(), connectionLost]), durationLabel: "13:04" };
+  const [event] = calculateMmrHistory([onryo]);
+  assert.equal(event?.delta, 8);
+  assert.match(event!.reason, /^4 éliminations/);
+  assert.equal(event?.performance?.version, "killer-performance-v2");
+  assert.equal(isMvpMatch(onryo), true);
+  // The killer left during loading (0:00): survivors at 0 points are not free eliminations.
+  assert.equal(calculateMmrHistory([{ ...onryo, durationLabel: "0:00" }])[0]?.delta, 0);
+  // A survivor who scored keeps an unknown result.
+  assert.equal(calculateMmrHistory([{ ...onryo, participants: [dead(), dead(), dead(), { ...connectionLost, score: 9000 }] }])[0]?.delta, 0);
+
+  // One survivor fewer lowers the emblems: a loss is canceled, a gain is kept.
+  const oneKill = match("one-kill", "2026-01-01T00:00:00.000Z", "killer", "The Nurse", [survivor(1), survivor(2), survivor(3), dead()]);
+  assert.equal(calculateMmrHistory([oneKill])[0]?.delta, -4);
+  for (const left of [{ ...dead(), resultLabel: "Disconnected" }, connectionLost]) {
+    const [canceled] = calculateMmrHistory([{ ...oneKill, participants: [survivor(1), survivor(2), survivor(3), left] }]);
+    assert.equal(canceled?.delta, 0);
+    assert.equal(canceled?.after, 600);
+    assert.match(canceled!.reason, /perte annulée \(déconnexion\)$/);
+    assert.ok(canceled?.performance?.anomalies.includes(DISCONNECTION_LOSS_CANCELED));
+  }
+  assert.equal(calculateMmrHistory([{ ...oneKill, participants: [survivor(1), survivor(2), survivor(3), { ...dead(), resultLabel: "Surrendered" }] }])[0]?.delta, -4, "un abandon n'annule pas la perte");
+  const iridescent = ["Gatekeeper", "Devout", "Malicious", "Chaser"].map(name => `https://assets.live.bhvraccount.com/emblems/Emblem_Killer_${name}_4.png`);
+  assert.equal(calculateMmrHistory([{ ...oneKill, emblemIconUrls: iridescent, participants: [survivor(1), survivor(2), dead(), connectionLost] }])[0]?.delta, 8);
 });
 
 test("le MMR réglé après un match recale le passé et les nouvelles parties partent de cette valeur", () => {

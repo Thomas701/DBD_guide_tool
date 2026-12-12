@@ -11,7 +11,7 @@ insert into public.mmr_migration_backups(version,snapshot) values ('@VERSION@',j
   'matches',(select coalesce(jsonb_agg(to_jsonb(m)),'[]') from public.player_matches m),
   'adjustments',(select coalesce(jsonb_agg(jsonb_build_object('user_id',s.user_id,'mmr_adjustments',s.mmr_adjustments)),'[]') from public.player_statistics s),
   'functions',(select jsonb_agg(pg_get_functiondef(p.oid)) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname in ('player_leaderboard','survivor_mmr_performance','survivor_mmr_history','survivor_mmr_emblem','survivor_mmr_escape',
-    'mmr_emblem_level','mmr_performance','killer_mmr_performance','killer_mmr_history'))));
+    'mmr_emblem_level','mmr_performance','killer_mmr_performance','killer_mmr_history','mmr_survivor_result'))));
 
 -- Emblem quality 0 (None) … 4 (Iridescent) from the archived icons or labels; null when absent or contradictory.
 create or replace function public.mmr_emblem_level(entry jsonb, camp text, emblem text) returns integer
@@ -91,6 +91,17 @@ begin
 end;
 $$;
 
+-- Same rule as survivorResultLabel() in src/services/statistics-analysis.ts: Behaviour gives no result for a survivor
+-- whose connection dropped (VE_Disconnected, imported as "Disconnected" only since 12 December 2026). Older matches keep
+-- that survivor without a result and with 0 points; a survivor who played always scores, so that one left the match.
+-- A match lasting 0:00 is excluded: a killer leaving during loading leaves every survivor at 0 points, unrated.
+create or replace function public.mmr_survivor_result(player jsonb, entry jsonb) returns text
+language sql immutable set search_path = '' as $$
+  select coalesce(player->>'resultLabel',
+    case when player->>'role'='survivor' and jsonb_typeof(player->'score')='number' and (player->>'score')::numeric=0
+      and not coalesce(entry->>'durationLabel' ~ '^\s*0+:0+(:0+)?\s*$',false) then 'Disconnected' end);
+$$;
+
 create or replace function public.survivor_mmr_escape(label text) returns double precision
 language sql immutable set search_path = '' as $$
   select case when label ~* 'escaped|évasion|échapp|hatch|trappe' then 1.0
@@ -110,7 +121,7 @@ declare
   not_played boolean := not disconnected and coalesce(entry->>'durationLabel' ~ '^\s*0+:0+(:0+)?\s*$',false);
 begin
   expected_peers := case when entry->>'queueLabel'='2v8' then 7 else 3 end;
-  select count(*),count(public.survivor_mmr_escape(p->>'resultLabel')),coalesce(sum(public.survivor_mmr_escape(p->>'resultLabel')),0)
+  select count(*),count(public.survivor_mmr_escape(public.mmr_survivor_result(p,entry))),coalesce(sum(public.survivor_mmr_escape(public.mmr_survivor_result(p,entry))),0)
     into peer_count,known_count,escaped_count
     from jsonb_array_elements(case when jsonb_typeof(entry->'participants')='array' then entry->'participants' else '[]' end) p where p->>'role'='survivor';
   vals := jsonb_build_object('escape',public.survivor_mmr_escape(entry->>'resultLabel'),
@@ -133,22 +144,31 @@ language plpgsql immutable set search_path = '' as $$
 declare
   config constant jsonb := '@KILLER_CONFIG@'::jsonb;
   expected_count integer := case when entry->>'queueLabel'='2v8' then 8 else 4 end;
-  survivor_count integer; eliminated integer; escaped integer; result double precision;
-  levels jsonb := '{}'; emblem_name text; canceled boolean; anomalies jsonb := '[]';
+  survivor_count integer; eliminated integer; escaped integer; disconnected integer; result double precision;
+  levels jsonb := '{}'; emblem_name text; canceled boolean; anomalies jsonb := '[]'; calculation jsonb;
 begin
   select count(*),
-    count(*) filter(where p->>'resultLabel' ~* 'dead|killed|sacrificed|mori|disconnected|surrendered'),
-    count(*) filter(where not coalesce(p->>'resultLabel' ~* 'dead|killed|sacrificed|mori|disconnected|surrendered',false) and coalesce(p->>'resultLabel' ~* 'escaped|évasion|échapp',false))
-    into survivor_count,eliminated,escaped
-    from jsonb_array_elements(case when jsonb_typeof(entry->'participants')='array' then entry->'participants' else '[]' end) p where p->>'role'='survivor';
+    count(*) filter(where r.label ~* 'dead|killed|sacrificed|mori|disconnected|surrendered'),
+    count(*) filter(where not coalesce(r.label ~* 'dead|killed|sacrificed|mori|disconnected|surrendered',false) and coalesce(r.label ~* 'escaped|évasion|échapp',false)),
+    count(*) filter(where r.label ~* 'disconnect')
+    into survivor_count,eliminated,escaped,disconnected
+    from jsonb_array_elements(case when jsonb_typeof(entry->'participants')='array' then entry->'participants' else '[]' end) p
+    cross join lateral (select public.mmr_survivor_result(p,entry) as label) r where p->>'role'='survivor';
   if survivor_count=expected_count and eliminated+escaped=expected_count then result := eliminated::double precision/expected_count;
   else anomalies := anomalies || '"Résultats survivants incomplets"'::jsonb; end if;
   for emblem_name in select e.key from jsonb_each(config->'emblems') e loop
     levels := levels || jsonb_build_object(emblem_name,public.mmr_emblem_level(entry,'Killer',emblem_name));
   end loop;
   canceled := coalesce(entry->>'resultLabel' ~* 'cancelled|canceled|annul',false);
-  return public.mmr_performance(config,jsonb_build_object('result',result),levels,rating,streak_before,
+  calculation := public.mmr_performance(config,jsonb_build_object('result',result),levels,rating,streak_before,
     result is not null and not canceled,anomalies,case when canceled then 'Partie annulée' else 'Données insuffisantes : MMR inchangé' end);
+  -- Same rule as calculateKillerMmr(): a match where a survivor disconnected can no longer cost MMR (one survivor
+  -- fewer to hook, chase and sacrifice lowers the killer's emblems through no fault of theirs).
+  if disconnected>0 and (calculation->>'delta')::integer<0 then
+    calculation := jsonb_set(jsonb_set(calculation,'{delta}','0'),'{performance,anomalies}',
+      (calculation->'performance'->'anomalies') || to_jsonb('Déconnexion d’un survivant : perte annulée'::text));
+  end if;
+  return calculation;
 end;
 $$;
 
@@ -206,7 +226,7 @@ end;
 $$;
 drop function if exists public.survivor_mmr_emblem(jsonb,text);
 revoke all on function public.mmr_emblem_level(jsonb,text,text), public.mmr_performance(jsonb,jsonb,jsonb,double precision,integer,boolean,jsonb,text),
-  public.survivor_mmr_escape(text), public.survivor_mmr_performance(jsonb,double precision,integer), public.killer_mmr_performance(jsonb,double precision,integer),
+  public.mmr_survivor_result(jsonb,jsonb), public.survivor_mmr_escape(text), public.survivor_mmr_performance(jsonb,double precision,integer), public.killer_mmr_performance(jsonb,double precision,integer),
   public.survivor_mmr_history(uuid,text), public.killer_mmr_history(uuid,text,text,jsonb) from public,anon,authenticated;
 
 create or replace function public.player_leaderboard(selected_mode text default '1v4-survivor', selected_killer text default '', page_index integer default 0) returns jsonb
@@ -234,7 +254,7 @@ begin
       select e.*, counts.*, h.performance, coalesce(h.delta, 0) as delta, h.after_rating
       from eligible e left join events h using(user_id,match_id)
       cross join lateral (
-        select count(*) filter(where p->>'role' = 'survivor' and p->>'resultLabel' ~* 'dead|killed|sacrificed|mori|disconnected|surrendered') as deaths,
+        select count(*) filter(where p->>'role' = 'survivor' and public.mmr_survivor_result(p,e.entry) ~* 'dead|killed|sacrificed|mori|disconnected|surrendered') as deaths,
           count(*) filter(where p->>'role' = 'survivor') - count(*) filter(where p->>'role' = 'survivor' and p->>'resultLabel' ~* 'escaped|évasion|échapp') as possible_eliminations
         from jsonb_array_elements(case when jsonb_typeof(e.entry->'participants') = 'array' then e.entry->'participants' else '[]' end) p
       ) counts

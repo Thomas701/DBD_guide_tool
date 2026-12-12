@@ -1,5 +1,5 @@
 import type { MatchHistoryEntry } from "./statistics.js";
-import { durationSeconds } from "./statistics-analysis.js";
+import { durationSeconds, survivorResultLabel } from "./statistics-analysis.js";
 import {
   emblemLevel, evaluatePerformance, expectedPerformance, type PerformanceEvaluation, type PerformanceSideConfig,
 } from "./performance-mmr.js";
@@ -10,17 +10,19 @@ export type PerformanceCriterion = "emblems" | "escape" | "team";
 export type SurvivorEmblem = "Lightbringer" | "Benevolent" | "Evader" | "Unbroken";
 
 /**
- * survivor-performance-v6: emblem signal aligned on the game's MMRScore steps (65 %), individual escape (20 %)
+ * survivor-performance-v7: emblem signal aligned on the game's MMRScore steps (65 %), individual escape (20 %)
  * and teammates' escapes (15 %). Bloodpoints are no longer used: nothing links them to the rating.
  * v4: a survivor who disconnects is rated as a death whose missing emblems count as "None", so leaving a lost
  * match can never cost less MMR than dying in it (v3 froze the rating for lack of emblems).
  * v6: a match lasting 0:00 (the killer left during loading) could not be played and does not count. A killer who
  * leaves later changes nothing: the match is rated as Behaviour records it, survivors still alive being shown as
  * escaped and those already sacrificed as dead (v5 voided every match the killer left, free escapes included).
+ * v7: in a match lasting more than 0:00, a teammate imported without a result and with 0 points disconnected (see
+ * survivorResultLabel) and counts as not escaped; v6 left the team criterion unknown, pulling the score towards 50.
  */
 export const SURVIVOR_MMR_CONFIG = {
   side: "survivor",
-  version: "survivor-performance-v6",
+  version: "survivor-performance-v7",
   initialRating: 600,
   referenceRating: 600,
   performanceScale: 1200,
@@ -76,7 +78,7 @@ export function calculateSurvivorMmr(match: MatchHistoryEntry, rating: number, s
   const anomalies: string[] = [];
   const peers = match.participants.filter(p => p.role === "survivor");
   const expectedPeers = match.queueLabel === "2v8" ? 7 : 3;
-  const outcomes = peers.map(p => survivorEscape(p.resultLabel));
+  const outcomes = peers.map(p => survivorEscape(survivorResultLabel(p, match)));
   // A shorter roster is missing data, never evidence of a smaller real match.
   const team = peers.length === expectedPeers && outcomes.every(o => o !== null)
     ? outcomes.reduce<number>((total, outcome) => total + outcome!, 0) / expectedPeers : null;

@@ -118,6 +118,20 @@ test("une déconnexion compte comme une mort aux emblèmes « Aucun » : quitter
   assert.equal(history[0]!.after, 589);
 });
 
+test("un coéquipier sans résultat à 0 point s'est déconnecté : il compte comme non échappé (v7)", () => {
+  const connectionLost = { name: "Sable", role: "survivor" as const, score: 0, imageUrl: null, valueLabel: null, survivalTimeLabel: "0:00", resultLabel: null };
+  const base = performanceMatch("teammate-left", 4, false);
+  const left = { ...base, durationLabel: "13:04", participants: [...base.participants.slice(0, 2), connectionLost] };
+  const result = calculateSurvivorMmr(left, 600);
+  assert.equal(result.performance.version, "survivor-performance-v7");
+  assert.equal(result.performance.values.team, 2 / 3);
+  assert.equal(result.performance.coverage, 1);
+  assert.equal(result.delta, 8);
+  // A teammate who scored keeps an unknown result; in a 0:00 match nobody is counted as disconnected.
+  assert.equal(calculateSurvivorMmr({ ...left, participants: [...base.participants.slice(0, 2), { ...connectionLost, score: 12_000 }] }, 600).performance.values.team, null);
+  assert.equal(calculateSurvivorMmr({ ...left, durationLabel: "0:00" }, 600).delta, 0);
+});
+
 test("tueur parti : 0:00 ne compte pas ; plus tard, la partie compte telle que Behaviour l'enregistre", () => {
   const killer = (survivalTimeLabel: string | null, resultLabel: string | null = "The Entity Hungers...") =>
     ({ name: "The Unknown", role: "killer" as const, score: 0, imageUrl: null, valueLabel: null, survivalTimeLabel, resultLabel });

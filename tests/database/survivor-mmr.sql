@@ -4,7 +4,16 @@ do $$ declare m jsonb; p jsonb; k jsonb; begin
   p:=public.survivor_mmr_performance(m,600,0);
   assert (p->>'delta')::int=10;
   assert (p->'performance'->>'finalScore')::float8=80;
-  assert p->'performance'->>'version'='survivor-performance-v6';
+  assert p->'performance'->>'version'='survivor-performance-v7';
+  -- v7: a teammate without a result and with 0 points lost the connection: not escaped (v6 left the team criterion unknown).
+  assert public.mmr_survivor_result('{"role":"survivor","resultLabel":null,"score":0}','{"durationLabel":"13:04"}')='Disconnected';
+  assert public.mmr_survivor_result('{"role":"survivor","score":0}','{}')='Disconnected';
+  assert public.mmr_survivor_result('{"role":"survivor","score":0}','{"durationLabel":"0:00"}') is null,'Killer gone during loading';
+  assert public.mmr_survivor_result('{"role":"survivor","score":12000}','{}') is null;
+  assert public.mmr_survivor_result('{"role":"killer","score":0}','{}') is null;
+  assert public.mmr_survivor_result('{"role":"survivor","resultLabel":"Escaped","score":0}','{}')='Escaped';
+  assert (public.survivor_mmr_performance(jsonb_set(m,'{participants,2}','{"role":"survivor","resultLabel":null,"score":0}'),600,0)->>'delta')::int=8,'Disconnected teammate';
+  assert (public.survivor_mmr_performance(jsonb_set(m,'{participants,2}','{"role":"survivor","resultLabel":null,"score":12000}'),600,0)->>'delta')::int=7,'Unknown teammate';
   -- v6: only a match lasting 0:00 (killer gone during loading) is void; a killer leaving later changes nothing.
   assert (public.survivor_mmr_performance(jsonb_set(m,'{durationLabel}','"0:00"'),600,0)->>'delta')::int=0,'Match lasting 0:00';
   assert public.survivor_mmr_performance(jsonb_set(m,'{durationLabel}','"0:00"'),600,0)->'performance'->'anomalies' ? 'Partie non jouée (0:00, tueur parti au chargement) : MMR inchangé';
@@ -31,12 +40,22 @@ do $$ declare m jsonb; p jsonb; k jsonb; begin
   assert (public.killer_mmr_performance(k,600,0)->'performance'->>'finalScore')::float8=75;
   assert (public.killer_mmr_performance(jsonb_set(k,'{participants,3,resultLabel}','"Escaped"'),600,0)->>'delta')::int=4,'3 eliminations';
   assert (public.killer_mmr_performance(jsonb_set(k,'{participants,3,resultLabel}','null'),600,0)->>'delta')::int=0,'Unknown result freezes the rating';
+  assert (public.killer_mmr_performance(jsonb_set(k,'{participants,3}','{"role":"survivor","resultLabel":null,"score":12000}'),600,0)->>'delta')::int=0,'A survivor who scored keeps an unknown result';
+  -- v2: a survivor without a result and with 0 points disconnected; a disconnection can no longer cost MMR.
+  assert public.killer_mmr_performance(k,600,0)->'performance'->>'version'='killer-performance-v2';
+  assert (public.killer_mmr_performance(jsonb_set(k,'{participants,3}','{"role":"survivor","resultLabel":null,"score":0}'),600,0)->>'delta')::int=8,'Connection lost at 0 points';
+  assert (public.killer_mmr_performance(jsonb_set(jsonb_set(k,'{participants,3}','{"role":"survivor","resultLabel":null,"score":0}'),'{durationLabel}','"0:00"'),600,0)->>'delta')::int=0,'No free elimination in a 0:00 match';
+  assert (public.killer_mmr_performance(jsonb_set(k,'{participants}','[{"role":"survivor","resultLabel":"Escaped"},{"role":"survivor","resultLabel":"Escaped"},{"role":"survivor","resultLabel":"Escaped"},{"role":"survivor","resultLabel":"Sacrificed"}]'),600,0)->>'delta')::int=-4,'1 elimination loses MMR';
+  assert (public.killer_mmr_performance(jsonb_set(k,'{participants}','[{"role":"survivor","resultLabel":"Escaped"},{"role":"survivor","resultLabel":"Escaped"},{"role":"survivor","resultLabel":"Escaped"},{"role":"survivor","resultLabel":"Disconnected"}]'),600,0)->>'delta')::int=0,'Loss canceled by a disconnection';
+  assert public.killer_mmr_performance(jsonb_set(k,'{participants}','[{"role":"survivor","resultLabel":"Escaped"},{"role":"survivor","resultLabel":"Escaped"},{"role":"survivor","resultLabel":"Escaped"},{"role":"survivor","score":0}]'),600,0)->'performance'->'anomalies' ? 'Déconnexion d’un survivant : perte annulée';
+  assert (public.killer_mmr_performance(jsonb_set(k,'{participants}','[{"role":"survivor","resultLabel":"Escaped"},{"role":"survivor","resultLabel":"Escaped"},{"role":"survivor","resultLabel":"Escaped"},{"role":"survivor","resultLabel":"Surrendered"}]'),600,0)->>'delta')::int=-4,'A surrender does not cancel a loss';
   assert (public.killer_mmr_performance(jsonb_set(k,'{emblemIconUrls}','["Emblem_Killer_Gatekeeper_4.png","Emblem_Killer_Devout_4.png","Emblem_Killer_Malicious_4.png","Emblem_Killer_Chaser_4.png"]'),600,0)->>'delta')::int=16;
   assert (public.killer_mmr_performance(k,1400,0)->>'delta')::int<8,'Threshold rises with the rating';
 
   assert not has_function_privilege('authenticated','public.survivor_mmr_history(uuid,text)','EXECUTE');
   assert not has_function_privilege('authenticated','public.killer_mmr_history(uuid,text,text,jsonb)','EXECUTE');
   assert not has_function_privilege('authenticated','public.mmr_performance(jsonb,jsonb,jsonb,double precision,integer,boolean,jsonb,text)','EXECUTE');
+  assert not has_function_privilege('authenticated','public.mmr_survivor_result(jsonb,jsonb)','EXECUTE');
   assert not has_table_privilege('authenticated','public.mmr_migration_backups','SELECT');
   assert not has_table_privilege('anon','public.mmr_migration_backups','SELECT');
 end $$;

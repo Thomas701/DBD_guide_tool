@@ -1,6 +1,7 @@
 import type { MatchHistoryEntry } from "./statistics.js";
 import { calculateKillerMmr, countsAsElimination, KILLER_MMR_CONFIG, type KillerMmrConfig, type KillerPerformance } from "./killer-mmr.js";
 import { calculateSurvivorMmr, SURVIVOR_MMR_CONFIG, type SurvivorMmrConfig, type SurvivorPerformance } from "./survivor-mmr.js";
+import { survivorResultLabel } from "./statistics-analysis.js";
 
 export const INITIAL_MMR = 600;
 
@@ -98,7 +99,7 @@ export function mmrModeForMatch(match: MatchHistoryEntry): MmrMode | null {
 export function isMvpMatch(match: MatchHistoryEntry): boolean {
   if (match.role === "killer") {
     const survivors = match.participants.filter((participant) => participant.role === "survivor");
-    return survivors.length >= 4 && survivors.every((participant) => countsAsElimination(participant.resultLabel));
+    return survivors.length >= 4 && survivors.every((participant) => countsAsElimination(survivorResultLabel(participant, match)));
   }
   if (match.role !== "survivor" || match.score === null) return false;
   const otherScores = match.participants

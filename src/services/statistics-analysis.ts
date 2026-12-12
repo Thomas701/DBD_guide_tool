@@ -67,6 +67,18 @@ export function killerLeftMatch(player: { role: string; resultLabel: string | nu
   return player.role === "killer" && (durationSeconds(player.survivalTimeLabel) === 0 || /disconnect|surrender|abandon/i.test(player.resultLabel ?? ""));
 }
 
+/**
+ * Result of another player in the match. Behaviour gives no result for a survivor whose connection dropped
+ * (status VE_Disconnected, imported as "Disconnected" only since 12 December 2026): older matches keep that
+ * survivor without a result and with 0 points. A survivor who played always scores, so that one left the match.
+ * A match lasting 0:00 is excluded: a killer leaving during loading leaves every survivor at 0 points, unrated.
+ * Same rule as public.mmr_survivor_result() in supabase/templates/performance-mmr.sql.
+ */
+export function survivorResultLabel(player: { role: string; resultLabel: string | null; score: number | null },
+  match: { durationLabel: string | null }): string | null {
+  return player.resultLabel ?? (player.role === "survivor" && player.score === 0 && durationSeconds(match.durationLabel) !== 0 ? "Disconnected" : null);
+}
+
 export function matchOutcome(value: string | null): Outcome {
   if (!value) return "unknown";
   if (/disconnect/i.test(value)) return "disconnected";
@@ -137,6 +149,7 @@ export function analyzeMatches(entries: readonly MatchHistoryEntry[]): AnalyzedM
       perkIconLabels: labelsFor(rawEntry.perkIconUrls, rawEntry.perkIconLabels),
       equipmentIconLabels: labelsFor(rawEntry.equipmentIconUrls, rawEntry.equipmentIconLabels),
       participants: rawEntry.participants.map(player => ({ ...player,
+        resultLabel: survivorResultLabel(player, rawEntry),
         survivalTimeLabel: survivalLabel(player) ?? null,
         perkIconLabels: player.perkIconUrls ? labelsFor(player.perkIconUrls, player.perkIconLabels) : player.perkIconLabels,
         equipmentIconLabels: player.equipmentIconUrls ? labelsFor(player.equipmentIconUrls, player.equipmentIconLabels) : player.equipmentIconLabels,

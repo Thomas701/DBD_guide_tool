@@ -101,6 +101,16 @@ test("exclut les déconnexions et les équipes incomplètes des taux tueur", () 
   assert.equal(summary.winSamples, 0, "3K+ est réservé au 1v4");
   assert.equal(summary.disconnectedPlayers, 1);
   assert.equal(summary.killDistribution[6], 1);
+  // A survivor without a result and with 0 points lost the connection (imported before VE_Disconnected was read),
+  // except in a 0:00 match where the killer left during loading.
+  const connectionLost = { ...dead("0:00", 0), resultLabel: null };
+  const [lost, notPlayed] = analyzeMatches([
+    killerMatch("connection-lost", "2026-11-05T18:00:00.000Z", [dead("5:00"), dead("6:00"), dead("7:00"), connectionLost]),
+    { ...killerMatch("not-played", "2026-11-06T18:00:00.000Z", [connectionLost, connectionLost, connectionLost, connectionLost]), durationLabel: "0:00" },
+  ]);
+  assert.equal(lost?.survivors[3]?.resultLabel, "Disconnected");
+  assert.equal(lost?.entry.participants[3]?.resultLabel, "Disconnected");
+  assert.deepEqual(notPlayed?.survivors.map(p => p.resultLabel), [null, null, null, null]);
 });
 
 test("ne confond pas équipement inconnu et aucun objet ; compte chaque match une fois par compétence", () => {

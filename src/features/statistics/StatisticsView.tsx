@@ -17,6 +17,7 @@ import {
   type StatisticsStatus,
 } from "../../services/statistics.js";
 import { calculateMmrHistory, INITIAL_MMR, isMvpMatch, type MmrEvent, type MmrMode } from "../../services/statistics-mmr.js";
+import { survivorResultLabel } from "../../services/statistics-analysis.js";
 import { KillerMmrExplanation, SurvivorMmrDetails, SurvivorMmrExplanation } from "./SurvivorMmrDetails.js";
 import { SURVIVOR_MMR_CONFIG } from "../../services/survivor-mmr.js";
 import { MmrRankBadge } from "../../components/MmrRankBadge.js";
@@ -491,7 +492,7 @@ function MatchHistoryCard({ match, mmr, onEdit, onDelete, onInspectPlayer }: { m
     <MatchLoadout match={match} loadout={loadout} />
 
     <div className="statistics-match-participants" aria-label="Participants adverses ou alliés">
-      {match.participants.map((participant, index) => <ParticipantCard participant={participant} key={`${match.id}-participant-${index}`} onClick={() => setSelected({
+      {match.participants.map((participant, index) => <ParticipantCard participant={participant} match={match} key={`${match.id}-participant-${index}`} onClick={() => setSelected({
         available: participant.perkIconUrls !== undefined && participant.equipmentIconUrls !== undefined,
         match: { ...match, communityPlayer: participant.communityPlayer, characterName: participant.name ?? "Participant", characterImageUrl: participant.imageUrl, role: participant.role, score: participant.score, resultLabel: participant.resultLabel, durationLabel: participant.survivalTimeLabel, perkIconUrls: participant.perkIconUrls ?? [], perkIconLabels: participant.perkIconLabels ?? [], equipmentIconUrls: participant.equipmentIconUrls ?? [], equipmentIconLabels: participant.equipmentIconLabels ?? [] },
       })} />)}
@@ -812,8 +813,8 @@ function LoadoutGroup({ title, icons, onPerkClick }: { title: string; icons: rea
   </div>;
 }
 
-function ParticipantCard({ participant, onClick }: { participant: MatchHistoryParticipant; onClick: () => void }) {
-  const statusLabel = participant.resultLabel ?? (participant.role === "survivor" ? "Résultat inconnu" : "—");
+function ParticipantCard({ participant, match, onClick }: { participant: MatchHistoryParticipant; match: MatchHistoryEntry; onClick: () => void }) {
+  const statusLabel = survivorResultLabel(participant, match) ?? (participant.role === "survivor" ? "Résultat inconnu" : "—");
   const statusIconUrl = participant.role === "survivor" ? survivorOutcomeIconUrl(statusLabel) : null;
 
   return <button type="button" className="statistics-participant-card" onClick={onClick} aria-label={`Voir l’équipement de ${participant.name ?? "ce participant"}`} data-tone={participantTone(statusLabel)} title={participant.name ?? undefined}>

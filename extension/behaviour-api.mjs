@@ -18,9 +18,11 @@ const hasStatistics = ({ overview, history }) => overview !== undefined || (Arra
 const title = value => typeof value === "string" ? value.toLowerCase().replace(/\b\w/g, letter => letter.toUpperCase()) : null;
 const duration = value => { const seconds = Math.max(0, Math.trunc(value)); return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`; };
 const asset = item => typeof item?.image?.path === "string" && item.image.path ? new URL(item.image.path, ASSETS).href : null;
+// VE_ManuallyLeftMatch: the player quit; VE_Disconnected: the connection dropped. Behaviour sends no name with
+// either, so an unmapped status leaves the survivor without a result.
 const survivorStatusLabels = new Map([
   ["VE_Escaped", "Escaped"], ["VE_Sacrificed", "Sacrificed"], ["VE_Killed", "Dead"],
-  ["VE_ManuallyLeftMatch", "Disconnected"], ["VE_SurrenderLoss", "Surrendered"],
+  ["VE_ManuallyLeftMatch", "Disconnected"], ["VE_Disconnected", "Disconnected"], ["VE_SurrenderLoss", "Surrendered"],
 ]);
 
 function playerDetails(player, gameType) {

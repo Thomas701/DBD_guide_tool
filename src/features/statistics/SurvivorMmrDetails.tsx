@@ -57,7 +57,7 @@ export function SurvivorMmrExplanation({ expanded = false }: { expanded?: boolea
     <p>Votre contribution compte : réparer, aider, poursuivre et survivre permettent de progresser même en mourant. Une évasion avec peu de participation peut entraîner une perte.</p>
     <dl>{config.criteria.map(key => <div key={key}><dt>{CRITERION_LABELS[key]}</dt><dd>{config.weights[key]} %</dd></div>)}</dl>
     <EmblemScaleExplanation high="Inébranlable (survie)" />
-    <p>P = {config.criteria.map(key => `${config.weights[key]} % × ${CRITERION_LABELS[key]}`).join(" + ")}. Le résultat collectif est la proportion des autres survivants échappés. Les points de sang ne comptent plus : rien ne les relie au rating du jeu.</p>
+    <p>P = {config.criteria.map(key => `${config.weights[key]} % × ${CRITERION_LABELS[key]}`).join(" + ")}. Le résultat collectif est la proportion des autres survivants échappés ; un coéquipier affiché sans résultat avec 0 point a perdu la connexion et compte comme non échappé. Les points de sang ne comptent plus : rien ne les relie au rating du jeu.</p>
     <p>Il faut au moins {config.minimumCoverage * 100} % des pondérations et {config.minimumActionEmblems} emblèmes parmi objectifs, altruisme et poursuite ; sinon le MMR reste inchangé. Un abandon vaut une absence d’évasion ; une déconnexion compte comme une mort dont les emblèmes manquants sont notés « Aucun ». Les parties annulées sont exclues, comme celles de 0:00 (tueur parti au chargement). Si le tueur part plus tard, les survivants encore en vie sont notés échappés.</p>
     <CommonRules config={config} />
   </details>;
@@ -66,7 +66,7 @@ export function SurvivorMmrExplanation({ expanded = false }: { expanded?: boolea
 export function KillerMmrExplanation({ expanded = false }: { expanded?: boolean }) {
   const config = killerConfig;
   return <details className="survivor-mmr-explanation" open={expanded || undefined}><summary>Comment fonctionne le MMR tueur ?</summary>
-    <p>Chaque tueur a son propre MMR, dans chaque mode. Comme pour le rating officiel, chaque survivant donne un résultat : éliminé ou échappé. Un survivant déconnecté ou qui abandonne compte comme éliminé.</p>
+    <p>Chaque tueur a son propre MMR, dans chaque mode. Comme pour le rating officiel, chaque survivant donne un résultat : éliminé ou échappé. Un survivant déconnecté ou qui abandonne compte comme éliminé, y compris un survivant affiché sans résultat avec 0 point (connexion perdue). Une partie où un survivant s’est déconnecté ne peut pas faire baisser votre MMR : une perte est ramenée à 0, un gain est conservé.</p>
     <dl>{config.criteria.map(key => <div key={key}><dt>{KILLER_CRITERION_LABELS[key]}</dt><dd>{config.weights[key]} %</dd></div>)}</dl>
     <EmblemScaleExplanation high="Dévot (sacrifices)" />
     <p>P = {config.criteria.map(key => `${config.weights[key]} % × ${KILLER_CRITERION_LABELS[key]}`).join(" + ")}. Tant qu’un résultat de survivant manque, le MMR reste inchangé ; il est recalculé dès que les données sont complètes. Sans emblèmes, le score est rapproché de 50.</p>

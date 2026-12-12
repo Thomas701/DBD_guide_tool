@@ -1,15 +1,15 @@
-// Generates the performance MMR migration (survivor v6 + killer v1) from the TypeScript configuration and
+// Generates the performance MMR migration (survivor v7 + killer v2) from the TypeScript configuration and
 // formulas, so the site and PostgreSQL share the same constants and arithmetic.
 //   npm run build:mmr          write the migration
 //   node scripts/build-survivor-mmr.mjs --check   fail if the committed migration is out of date
-// Earlier migrations (v1 to v5) are already deployed and are never regenerated.
+// Earlier migrations (v1 to v6) are already deployed and are never regenerated.
 import assert from "node:assert/strict";
 import { readFile, writeFile } from "node:fs/promises";
 import { EMBLEM_WIN_VALUES, MMR_FORMULAS, mmrFormulaSql } from "../dist/src/services/performance-mmr.js";
 import { SURVIVOR_MMR_CONFIG } from "../dist/src/services/survivor-mmr.js";
 import { KILLER_MMR_CONFIG } from "../dist/src/services/killer-mmr.js";
 
-export const PERFORMANCE_MMR_MIGRATION = "202612100002_performance_mmr_v6.sql";
+export const PERFORMANCE_MMR_MIGRATION = "202612120001_performance_mmr_v7.sql";
 const MIGRATION_VERSION = `${SURVIVOR_MMR_CONFIG.version}+${KILLER_MMR_CONFIG.version}`;
 const sqlJson = value => JSON.stringify(value).replaceAll("'", "''");
 

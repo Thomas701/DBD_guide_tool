@@ -165,7 +165,7 @@ function SurvivorGuide() {
       <Criteria items={[
         { label: "Emblèmes", weight: survivorConfig.weights.emblems, text: "La qualité de vos quatre emblèmes de fin de partie. C’est de loin le plus important : votre contribution compte plus que le résultat." },
         { label: "Votre évasion", weight: survivorConfig.weights.escape, text: "Tout ou rien : 100 si vous vous échappez (porte ou trappe), 0 si vous mourez. Une déconnexion ou un abandon compte comme une mort." },
-        { label: "Évasion des coéquipiers", weight: survivorConfig.weights.team, text: `La part des autres survivants qui s’échappent : environ ${format(teammate)} points par coéquipier en 1 contre 4.` },
+        { label: "Évasion des coéquipiers", weight: survivorConfig.weights.team, text: `La part des autres survivants qui s’échappent : environ ${format(teammate)} points par coéquipier en 1 contre 4. Un coéquipier affiché sans résultat avec 0 point a perdu la connexion : il compte comme non échappé.` },
       ]} />
       <EmblemTable config={config} labels={EMBLEM_LABELS} descriptions={{
         Lightbringer: "Avancer les objectifs, surtout la réparation des générateurs.",
@@ -213,7 +213,7 @@ function KillerGuide() {
     <Summary config={config} separate="Chaque tueur a son propre MMR, séparé pour chaque mode de jeu : changer de tueur repart de sa propre valeur." />
     <Section title="Ce qui compte dans la note">
       <Criteria items={[
-        { label: "Survivants éliminés", weight: killerConfig.weights.result, text: `La part des survivants tués ou sacrifiés : ${format(perElimination)} points par survivant en 1 contre 4. Un survivant déconnecté ou qui abandonne compte comme éliminé.` },
+        { label: "Survivants éliminés", weight: killerConfig.weights.result, text: `La part des survivants tués ou sacrifiés : ${format(perElimination)} points par survivant en 1 contre 4. Un survivant déconnecté ou qui abandonne compte comme éliminé, y compris un survivant affiché sans résultat avec 0 point (connexion perdue).` },
         { label: "Emblèmes", weight: killerConfig.weights.emblems, text: "La qualité de vos quatre emblèmes de fin de partie." },
       ]} />
       <EmblemTable config={config} labels={KILLER_EMBLEM_LABELS} descriptions={{
@@ -231,6 +231,7 @@ function KillerGuide() {
     <Section title="Quand une partie ne compte pas">
       <ul>
         <li>Le résultat de chaque survivant (éliminé ou échappé) est indispensable : tant qu’il en manque un, le MMR ne change pas. Il est recalculé dès que les données sont complètes.</li>
+        <li>Si un survivant s’est déconnecté, la partie ne peut pas vous faire perdre de MMR : avec un survivant de moins à accrocher et à poursuivre, vos emblèmes baissent sans que vous y soyez pour rien. Une perte est ramenée à 0, un gain est conservé.</li>
         <li>Sans emblèmes enregistrés, seule la moitié de la note est connue : elle est rapprochée de 50, ce qui atténue la variation dans un sens comme dans l’autre.</li>
         <li>Les parties annulées sont ignorées.</li>
       </ul>
